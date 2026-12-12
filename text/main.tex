@@ -1,83 +1,50 @@
+% !TeX program = xelatex
 \documentclass[a4paper,12pt]{article}
-
-%проверенные (но надо попробовать поудалять зависимости все)
-\usepackage[russian]{babel} 
-\usepackage[utf8]{inputenc}
-\usepackage[left=30mm, top=20mm, right=20mm, bottom=20mm, nohead, footskip=10mm]{geometry} % настройки полей документа
-\usepackage{lastpage}
-\usepackage{amssymb}
-\usepackage{amsmath}
-\usepackage{amsfonts}
-\usepackage{amsthm}
-\usepackage{enumerate}
-\usepackage{titlesec}
-\usepackage{indentfirst}
-\usepackage{setspace}
-\usepackage{graphicx}
-\usepackage{cmll}
-\usepackage[export]{adjustbox} % для позиционирования рисунков
-\usepackage{wrapfig} % обтекание картинок текстом
-\usepackage{ccaption} % подписи к рисункам
-
-
-\usepackage{color}
-\definecolor{bluekeywords}{rgb}{0.13,0.13,1}
-\definecolor{greencomments}{rgb}{0,0.5,0}
-\definecolor{redstrings}{rgb}{0.9,0,0}
-
-\usepackage{listings}
-\lstset{language=[Sharp]C,
-  showspaces=false,
-  showtabs=false,
-  breaklines=true,
-  showstringspaces=false,
-  breakatwhitespace=true,
-  escapeinside={(*@}{@*)},
-  commentstyle=\color{greencomments},
-  keywordstyle=\color{bluekeywords},
-  stringstyle=\color{redstrings},
-  basicstyle=\ttfamily
-}
-
-\parindent=1.25cm %отступ абзаца
-\singlespacing
-\graphicspath{{pictures}}
-\DeclareGraphicsExtensions{.png,.jpg}
-
-\newcommand{\sectionbreak}{\clearpage}
-
-\renewcommand{\emptyset}{\varnothing} %символ пустого множества
-%\renewcommand{\bar}[1]{\overline{#1}} %растягивание всевозможных подчеркиваний
-\renewcommand{\qedsymbol}{$\blacktriangleleft$} %символ QED
-
+\usepackage[left=30mm,top=20mm,right=20mm,bottom=20mm,footskip=10mm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{english}
+\setmainfont{Liberation Serif}
+\setmonofont[Scale=0.85]{DejaVu Sans Mono}
+\newfontfamily\cyrillicfont[Ligatures=TeX]{Liberation Serif}
+\newfontfamily\cyrillicfonttt[Scale=0.85]{DejaVu Sans Mono}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{indentfirst,lastpage,booktabs}
+\usepackage{xcolor}
+\definecolor{link}{HTML}{22476E}
+\usepackage[unicode,colorlinks,linkcolor=link,urlcolor=link,citecolor=link]{hyperref}
+\hypersetup{pdfauthor={Р. А. Гибадулин},
+  pdftitle={Алгоритм Тарского. Исправленная и дополненная редакция}}
+\usepackage{bookmark}
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{3em}
+\setcounter{tocdepth}{2}
+\raggedbottom
+\widowpenalty=10000
+\clubpenalty=10000
 \theoremstyle{definition}
 \newtheorem{theorem}{Теорема}[section]
 \newtheorem{definition}{Определение}[section]
 \newtheorem{proposal}{Утверждение}[section]
-
-\usepackage[nounderscore]{syntax}
-\renewcommand{\grammarlabel}[2]{\synt{#1}\hfill#2}
-\setlength{\grammarindent}{12em} % increase separation between LHS/RHS 
-
 \begin{document}
-    \input{титульный лист.tex}
-
-    \setcounter{page}{2}
-
-    \input{реферат.tex}
-
-    \input{оглавление.tex}
-    
-    \input{введение.tex}
-
-    \input{описание алгоритма.tex}
-
-    \input{реализация.tex}
-
-    \input{заключение.tex}
-
-    \input{список литературы.tex}
-    
-    \input{приложения.tex}
-    
+\input{титульный лист.tex}
+\setcounter{page}{2}
+\input{реферат.tex}
+\clearpage
+\input{оглавление.tex}
+\clearpage
+\input{введение.tex}
+\clearpage
+\input{описание алгоритма.tex}
+\clearpage
+\input{реализация.tex}
+\clearpage
+\input{comparison.tex}
+\clearpage
+\input{заключение.tex}
+\clearpage
+\input{список литературы.tex}
+\clearpage
+\input{приложения.tex}
 \end{document}
