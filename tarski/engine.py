@@ -1,0 +1,204 @@
+"""Quantifier elimination over real closed fields, from the inside out."""
+from collections import defaultdict
+
+from .algebra import (
+    SIGNS, RELATION, Inconsistent, LimitExceeded, Split, linear_bound, number_sign,
+    primitive,
+)
+from .syntax import Atom, Formula, Logic, Quantifier, parse, render
+from .table import Table
+
+ALL = frozenset((-1, 0, 1))
+
+
+def condition(p, signs) -> Formula:
+    if not signs or signs == ALL:
+        return bool(signs)
+    if p.is_Rational:
+        return number_sign(p) in signs
+    u, scale = primitive(p)
+    return Atom(u, RELATION[frozenset(s * scale for s in signs)])
+
+
+def negate(f: Formula) -> Formula:
+    if isinstance(f, bool):
+        return not f
+    if isinstance(f, Atom):
+        return condition(f.poly, ALL - SIGNS[f.op])
+    if isinstance(f, Logic) and f.op == "not":
+        return f.args[0]
+    return Logic("not", (f,))
+
+
+def combine(op, args, *, ordered=True) -> Formula:
+    """Fold constants, flatten and merge tests on the same polynomial."""
+    conjunction = op == "and"
+    neutral = conjunction
+    other = {}
+    constraints = {}
+    for arg in args:
+        items = arg.args if isinstance(arg, Logic) and arg.op == op else (arg,)
+        for f in items:
+            if isinstance(f, bool):
+                if f != neutral:
+                    return f
+            elif isinstance(f, Atom):
+                signs = SIGNS[f.op]
+                if f.poly in constraints:
+                    prior = constraints[f.poly]
+                    signs = prior & signs if conjunction else prior | signs
+                    if not signs or signs == ALL:
+                        return not neutral
+                constraints[f.poly] = signs
+            else:
+                other[f] = None
+
+    # Discard redundant rational bounds. For r < s, y > s entails y > r,
+    # and y < r entails y < s. Dualize via complements for disjunction.
+    bounds = [(p, linear_bound(p), s if conjunction else ALL - s)
+              for p, s in constraints.items() if ordered and linear_bound(p)]
+    for p, (x, r), s in bounds:
+        for q, (y, t), h in bounds:
+            if x != y or r == t:
+                continue
+            if (r < t and -1 not in h) or (r > t and 1 not in h):
+                if (1 if r < t else -1) not in s:
+                    return not neutral
+                constraints.pop(p, None)
+                break
+
+    parts = [Atom(p, RELATION[frozenset(s)]) for p, s in constraints.items()] + list(other)
+    if not parts:
+        return neutral
+    return parts[0] if len(parts) == 1 else Logic(op, tuple(parts))
+
+
+def logical(op, args) -> Formula:
+    if op == "not":
+        return negate(args[0])
+    if op == "->":
+        return combine("or", (negate(args[0]), args[1]))
+    if op == "<->":
+        a, b = args
+        if a == b:
+            return True
+        if isinstance(a, bool):
+            return b if a else negate(b)
+        if isinstance(b, bool):
+            return a if b else negate(a)
+    else:
+        return combine(op, args)
+    return Logic(op, args)
+
+
+def polynomials(f):
+    if isinstance(f, Atom):
+        yield f.poly
+    elif isinstance(f, Logic):
+        for arg in f.args:
+            yield from polynomials(arg)
+
+
+def evaluate(f, signs) -> bool:
+    if isinstance(f, bool):
+        return f
+    if isinstance(f, Atom):
+        return signs[f.poly] in SIGNS[f.op]
+    if f.op == "and":
+        return all(evaluate(a, signs) for a in f.args)
+    if f.op == "or":
+        return any(evaluate(a, signs) for a in f.args)
+    if f.op == "not":
+        return not evaluate(f.args[0], signs)
+    a, b = (evaluate(arg, signs) for arg in f.args)
+    return a == b if f.op == "<->" else not a or b
+
+
+def merge_cases(p, children):
+    """Compile the ternary sign decision tree, sharing equal outcomes."""
+    valid = {s: f for s, f in children.items() if f is not None}
+    if not valid:
+        return None
+    groups = defaultdict(set)
+    for s, f in valid.items():
+        groups[f].add(s)
+    if len(groups) == 1:
+        return next(iter(groups))
+    if len(groups) == 2 and True in groups:
+        # A or (not A and F) = A or F, modulo infeasible paths.
+        other = next(f for f in groups if f is not True)
+        return combine("or", (condition(p, groups[True]), other))
+    return combine("or", (combine("and", (condition(p, signs), f))
+                          for f, signs in groups.items() if f is not False))
+
+
+class Elimination:
+    def __init__(self, trace):
+        self.trace = trace
+        self.steps = []
+        self.cells = 0
+
+    def budget(self, cells):
+        self.cells += cells
+        if self.cells > 500_000:
+            raise LimitExceeded("Слишком много ячеек для показа. Запустите CLI без --html и --json.")
+
+    def eliminate(self, f: Formula) -> Formula:
+        if isinstance(f, bool):
+            return f
+        if isinstance(f, Atom):
+            return condition(f.poly, SIGNS[f.op])
+        if isinstance(f, Logic):
+            return logical(f.op, tuple(self.eliminate(a) for a in f.args))
+        assert isinstance(f, Quantifier)
+        body = self.eliminate(f.body)
+        inputs = list(dict.fromkeys(polynomials(body)))
+        branches = []
+
+        def visit(assumptions):
+            table = Table(f.variable, assumptions, self.trace)
+            try:
+                aliases = table.build(inputs, self.budget)
+            except Split as request:
+                test = request.args[0]
+            except Inconsistent:
+                return None
+            else:
+                truth = []
+                for i in range(2 * len(table.roots) + 1):
+                    signs = {p: k * table.signs[u][i] if k else 0
+                             for p, (u, k) in aliases.items()}
+                    truth.append(evaluate(body, signs))
+                outcome = (any if f.kind == "exists" else all)(truth)
+                if self.trace:
+                    path = combine("and", (condition(p, {s}) for p, s in assumptions.items()))
+                    branches.append({"condition": render(path), "result": outcome,
+                                     "frames": table.frames, "truth": truth})
+                return outcome
+            # Re-run with the specialized degree and signs on each path.
+            return merge_cases(test, {s: visit({**assumptions, test: s}) for s in (-1, 0, 1)})
+
+        result = visit({})
+        if result is None:
+            raise ArithmeticError("Не осталось ни одной допустимой ветви.")
+        if self.trace:
+            self.steps.append({"quantifier": f.kind, "variable": str(f.variable),
+                               "body": render(body), "branches": branches, "result": render(result)})
+        return result
+
+
+def solve(formula: str, *, trace: bool = True, field: str = "rcf") -> dict:
+    """Return a parseable quantifier-free result and optionally its sign tables."""
+    session = Elimination(trace)
+    try:
+        tree = parse(formula)
+        if field == "rcf":
+            answer = session.eliminate(tree)
+        elif field == "acf0":
+            from .acf import eliminate_acf
+            answer = eliminate_acf(tree)
+        else:
+            raise ValueError("Поле должно быть rcf или acf0.")
+        return {"formula": formula, "result": render(answer), "steps": session.steps}
+    except RecursionError as exc:
+        raise LimitExceeded("Слишком глубокое дерево разбора случаев.") from exc
