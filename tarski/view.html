@@ -38,6 +38,14 @@ main { padding:24px 0 42px }
 .label { display:block; font-size:13px; font-weight:570; color:var(--muted); margin:0 0 9px }
 .math { font:22px/1.35 var(--math); overflow-wrap:anywhere; white-space:pre-wrap }
 .sheet { border:1px solid var(--line); background:white; border-radius:16px; box-shadow:0 3px 8px #2c375006 }
+#gallery { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px }
+#gallery button { font-size:13px; min-height:36px }
+#sturm { margin-top:18px; padding:16px 21px; line-height:1.55 }
+#sturm summary { cursor:pointer; font-weight:600; color:var(--blue) }
+#sturm p { margin:10px 0 6px }
+#sturmGrid { overflow:auto }
+#sturm td { font:18px var(--math); white-space:nowrap; padding:9px 13px }
+#sturm th { padding:9px 13px; font-size:14px; white-space:nowrap }
 #query { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) }
 #query>div { min-width:0; padding:20px 24px }
 #answer { background:var(--tint); border-left:1px solid #d5dcfa; border-radius:0 15px 15px 0 }
@@ -53,6 +61,8 @@ main { padding:24px 0 42px }
 .examples button { border:0; min-height:26px; font-size:13px; font-weight:500; color:var(--blue); padding:0 }
 #feedback { color:var(--red); overflow-wrap:anywhere; margin-top:12px }
 #empty { padding:24px }
+#notes { margin-top:14px; padding:12px 18px; font-size:14px; overflow-wrap:anywhere; color:var(--muted) }
+#notes p+p { margin-top:6px }
 #work { margin-top:20px; display:grid; grid-template-columns:276px minmax(0,1fr); align-items:start; gap:20px }
 aside>section { padding:19px 21px }
 aside>section+section { border-top:1px solid var(--line) }
@@ -106,7 +116,7 @@ tfoot tr>* { border-top:1px solid #bdc9df; font-size:14px; font-weight:550 }
 tfoot svg { vertical-align:middle; stroke-width:2.4 }
 #verdict { display:flex; gap:10px; padding:17px 22px; align-items:flex-start; font-size:14px }
 #verdict svg { margin-top:1px; stroke-width:2.4 }
-#extra { color:var(--muted); margin-left:8px }
+.extra { color:var(--muted); margin-left:8px }
 dialog { width:min(560px,92vw); border:none; color:var(--ink); padding:26px; border-radius:15px }
 dialog::backdrop { background:#18234660 }
 dialog .line { justify-content:space-between }
@@ -145,7 +155,7 @@ code { background:var(--tint); padding:1px 4px; border-radius:4px; font-size:14p
   #timeline { padding:12px 14px }
   h2 { font-size:17px }
   #verdict { padding:14px }
-  #extra { display:block; margin:4px 0 0 }
+  .extra { display:block; margin:4px 0 0 }
   tr>th:first-child { min-width:94px; max-width:128px; padding:9px 10px 9px 13px }
   thead th:not(:first-child) { min-width:66px; padding-inline:7px; font-size:16px }
   td { min-width:45px }
@@ -169,6 +179,7 @@ code { background:var(--tint); padding:1px 4px; border-radius:4px; font-size:14p
   </div>
 </header>
 <main class="shell">
+  <nav id="gallery" aria-label="Готовые примеры" hidden></nav>
   <section class="sheet" id="query" aria-label="Элиминация кванторов">
     <div>
       <span class="label" id="formulaLabel">Исходная формула</span>
@@ -191,7 +202,8 @@ code { background:var(--tint); padding:1px 4px; border-radius:4px; font-size:14p
       </details>
     </div>
   </section>
-  <section id="empty" hidden>В формуле нет кванторов. Строить таблицу не требуется.</section>
+  <section class="sheet" id="notes" hidden></section>
+  <section id="empty" hidden>Для этой формулы таблица знаков не требуется.</section>
   <div id="work" hidden>
     <aside class="sheet">
       <section>
@@ -234,6 +246,13 @@ code { background:var(--tint); padding:1px 4px; border-radius:4px; font-size:14p
       <div id="verdict"></div>
     </section>
   </div>
+  <details class="sheet" id="sturm" hidden>
+    <summary>Сравнить с методом Штурма</summary>
+    <p>Пусть p = x² − 2 и q = x − 1. Вес 1 даёт число различных корней p.
+    С весом q получаем сумму знаков q в этих корнях, с q² — число корней, где q ≠ 0.</p>
+    <div id="sturmGrid"></div>
+    <p id="sturmCount"></p>
+  </details>
 </main>
 <dialog id="guide" aria-labelledby="guideTitle">
   <div class="line"><h2 id="guideTitle">Как читать таблицу</h2>
@@ -301,9 +320,32 @@ function show(response) {
   $("plain").open = false;
   $("plain").hidden = data.result === math(data.result);
   $("feedback").hidden = true;
+  $("notes").hidden = !data.notes?.length;
+  $("notes").replaceChildren(...(data.notes || []).map(text => node("p", text)));
   $("work").hidden = !data.steps.length;
   $("empty").hidden = !!data.steps.length;
   if (data.steps.length) chooseStep(0);
+  $("sturm").hidden = !data.queries;
+  $("sturm").open = false;
+  if (data.queries) showSturm(data.queries);
+}
+
+function showSturm(queries) {
+  const table = node("table");
+  const header = node("tr");
+  for (const title of ["Вес", "Цепочка", "V(−∞)", "V(+∞)", "Разность"]) header.append(node("th", title));
+  table.append(header);
+  for (const q of queries) {
+    const row = node("tr");
+    for (const value of [math(q.q), q.chain.map(math).join(", "), q.variations_minus, q.variations_plus, q.result]) {
+      row.append(node("td", String(value)));
+    }
+    table.append(row);
+  }
+  $("sturmGrid").replaceChildren(table);
+  const a = queries[2].result, b = queries[1].result;
+  $("sturmCount").textContent = "Корней правее 1 ровно (" + a + " + " + b + ") / 2 = " +
+    (a+b)/2 + ". В таблице знаков им соответствуют столбцы, где p = 0 и q > 0.";
 }
 
 function chooseStep(index) {
@@ -465,8 +507,8 @@ $("close").onclick = () => $("guide").close();
 
 function reset() {
   stop();
+  $("work").hidden = $("empty").hidden = $("feedback").hidden = $("notes").hidden = true;
   $("plain").hidden = true;
-  $("work").hidden = $("empty").hidden = $("feedback").hidden = true;
   $("result").textContent = "—";
 }
 
@@ -507,7 +549,20 @@ if (live) {
     $("examples").append(button);
   }
 }
-if (initial) show(initial);
+if (initial?.gallery) {
+  const list = $("gallery");
+  list.hidden = false;
+  initial.gallery.forEach((item, index) => {
+    const button = node("button", item.label);
+    button.onclick = () => {
+      for (const child of list.children) child.setAttribute("aria-pressed", child === button);
+      show(item);
+    };
+    list.append(button);
+  });
+  list.children[0].click();
+}
+else if (initial) show(initial);
 else if (live) $("editor").requestSubmit();
 else $("result").textContent = "—";
 </script>

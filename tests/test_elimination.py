@@ -45,6 +45,8 @@ def realizable_signs(polys):
     """Recover signs from exact real-root isolation and root multiplicities."""
     signs = [int(sp.sign(p.LC())) * (-1) ** p.degree() for p in polys]
     yield tuple(signs)
+    if all(poly.degree() == 0 for poly in polys):
+        return  # intervals() cannot infer a generator from constants.
     # SymPy isolates all distinct real roots of the family in increasing
     # order. A polynomial changes sign exactly at its roots of odd order.
     for _, orders in sp.intervals(polys):

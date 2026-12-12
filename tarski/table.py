@@ -44,7 +44,8 @@ class Table:
             a = univariate(u, self.x)
             leading = sign_of(a.LC(), self.conditions)
             if self.trace and p != u:
-                source += f" · нормировка {pretty(p)}"
+                relation = "противоположен знаку" if scale < 0 else "совпадает со знаком"
+                source += f" · знак {relation} ({pretty(p)})"
             self.rows[u] = Row(u, a.degree(), leading, source)
         return u, scale
 

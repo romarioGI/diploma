@@ -3,7 +3,7 @@ from collections import defaultdict
 
 from .algebra import (
     SIGNS, RELATION, Inconsistent, LimitExceeded, Split, linear_bound, number_sign,
-    primitive,
+    primitive, univariate,
 )
 from .syntax import Atom, Formula, Logic, Quantifier, parse, render
 from .table import Table
@@ -136,6 +136,7 @@ class Elimination:
     def __init__(self, trace):
         self.trace = trace
         self.steps = []
+        self.notes = []
         self.cells = 0
 
     def budget(self, cells):
@@ -152,11 +153,50 @@ class Elimination:
             return logical(f.op, tuple(self.eliminate(a) for a in f.args))
         assert isinstance(f, Quantifier)
         body = self.eliminate(f.body)
+        return self.project(f.kind, f.variable, body)
+
+    def project(self, kind, x, body):
+        """Remove vacuous binders and avoid branching on independent tests."""
         inputs = list(dict.fromkeys(polynomials(body)))
+        if not any(x in p.free_symbols for p in inputs):
+            if self.trace:
+                self.notes.append(f"После упрощения тело не зависит от {x}. Квантор снят.")
+            return body
+
+        if isinstance(body, Logic) and body.op in ("and", "or"):
+            independent, active = [], []
+            for part in body.args:
+                depends = any(x in p.free_symbols for p in polynomials(part))
+                (active if depends else independent).append(part)
+            if independent:
+                fixed = combine(body.op, independent)
+                if self.trace:
+                    self.notes.append(f"За квантор по {x} вынесено условие ({render(fixed)}). "
+                                      f"Связка сохраняется ({body.op}).")
+                inner = self.project(kind, x, combine(body.op, active))
+                return combine(body.op, (fixed, inner))
+
+            # A finite union of finite root sets cannot cover an infinite
+            # field. For a disjunction of equations at least one polynomial
+            # must vanish identically. Dualize for a conjunction of !=.
+            universal = kind == "forall"
+            op, relation = ("or", "=") if universal else ("and", "!=")
+            if body.op == op and all(isinstance(a, Atom) and a.op == relation
+                                     for a in body.args):
+                tests = (combine("and" if universal else "or",
+                                 (condition(c, SIGNS[relation])
+                                  for c in univariate(p, x).all_coeffs()))
+                         for p in inputs)
+                result = combine(op, tests)
+                if self.trace:
+                    self.notes.append(f"Для {kind} {x}. ({render(body)}) проверены коэффициенты. "
+                                      "Конечное объединение множеств корней ненулевых "
+                                      f"многочленов не покрывает поле. Ответ — {render(result)}.")
+                return result
         branches = []
 
         def visit(assumptions):
-            table = Table(f.variable, assumptions, self.trace)
+            table = Table(x, assumptions, self.trace)
             try:
                 aliases = table.build(inputs, self.budget)
             except Split as request:
@@ -169,7 +209,7 @@ class Elimination:
                     signs = {p: k * table.signs[u][i] if k else 0
                              for p, (u, k) in aliases.items()}
                     truth.append(evaluate(body, signs))
-                outcome = (any if f.kind == "exists" else all)(truth)
+                outcome = (any if kind == "exists" else all)(truth)
                 if self.trace:
                     path = combine("and", (condition(p, {s}) for p, s in assumptions.items()))
                     branches.append({"condition": render(path), "result": outcome,
@@ -182,7 +222,7 @@ class Elimination:
         if result is None:
             raise ArithmeticError("Не осталось ни одной допустимой ветви.")
         if self.trace:
-            self.steps.append({"quantifier": f.kind, "variable": str(f.variable),
+            self.steps.append({"quantifier": kind, "variable": str(x),
                                "body": render(body), "branches": branches, "result": render(result)})
         return result
 
@@ -199,6 +239,6 @@ def solve(formula: str, *, trace: bool = True, field: str = "rcf") -> dict:
             answer = eliminate_acf(tree)
         else:
             raise ValueError("Поле должно быть rcf или acf0.")
-        return {"formula": formula, "result": render(answer), "steps": session.steps}
+        return {"formula": formula, "result": render(answer), "steps": session.steps, "notes": session.notes}
     except RecursionError as exc:
         raise LimitExceeded("Слишком глубокое дерево разбора случаев.") from exc
