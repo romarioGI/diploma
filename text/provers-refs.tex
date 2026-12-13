@@ -4,6 +4,12 @@ From Ordered Fields to Quantifier Elimination //
 Logical Methods in Computer Science. 2012. Vol.~8, no.~1. Art.~2. P.~1--40.
 \href{https://doi.org/10.2168/LMCS-8(1:2)2012}{DOI 10.2168/LMCS-8(1:2)2012}.
 
+\bibitem{paCooper}
+Cooper D.~C.
+Theorem Proving in Arithmetic without Multiplication //
+Machine Intel\-ligence. Vol.~7. Edinburgh University Press, 1972. P.~91--99.
+\href{https://www21.in.tum.de/teaching/logik/SS16/Exercises/Cooper.pdf}{Текст статьи}.
+
 \bibitem{paRCF}
 Mathematical Components. Real Closed Fields. Модули
 \href{https://github.com/math-comp/real-closed/blob/5c398ced856feb19adede0b31c5d93d7ed717a41/theories/ordered_qelim.v}{\texttt{ordered\_qelim}},
@@ -11,34 +17,57 @@ Mathematical Components. Real Closed Fields. Модули
 и \href{https://github.com/math-comp/real-closed/blob/5c398ced856feb19adede0b31c5d93d7ed717a41/theories/qe_rcf.v}{\texttt{qe\_rcf}}.
 Версия \texttt{5c398ced}, 2026.
 
+\bibitem{paACF}
+Mathematical Components. Элиминация в алгебраически замкнутых полях.
+Модули \href{https://github.com/math-comp/math-comp/blob/e42f9e4bde9a7c7188306d0926ac6cfe9040b629/field/closed_field.v}{\texttt{closed\_field}}
+и \href{https://github.com/math-comp/math-comp/blob/e42f9e4bde9a7c7188306d0926ac6cfe9040b629/algebra/algebraic_hierarchy/decfield.v}{\texttt{decfield}}.
+Версия \texttt{e42f9e4b}, 2026.
+
 \bibitem{paTau}
 The Tau Ceti Contributors.
-\href{https://github.com/TauCetiProject/TauCeti/blob/2e5ce2b8d1db4312b184b42c5ee179ba0461e696/TauCeti/Geometry/RealAlgebraic/CAD/Existence.lean}{Existence of adapted cylindrical algebraic decompositions}.
-\href{https://github.com/TauCetiProject/TauCeti/blob/2e5ce2b8d1db4312b184b42c5ee179ba0461e696/TauCeti/Geometry/RealAlgebraic/Semialgebraic/QuantifierElimination.lean}{Quantifier elimination from projection closure}.
-Tau Ceti. Версия \texttt{2e5ce2b8}, 2026.
-
-\bibitem{paMath}
-The mathlib Community. Lean~4.
-\href{https://github.com/leanprover-community/mathlib4/blob/52aa05ef6593d24ba15f7b297b0d20ca83bafcc4/Mathlib/Tactic/Linarith/Frontend.lean}{Mathlib.Tactic.Linarith.Frontend}.
-Тактики \texttt{linarith} и \texttt{nlinarith}.
-Версия \texttt{52aa05ef}, 2026.
+\href{https://github.com/TauCetiProject/TauCeti/blob/9c9c0563d71fe407bc4baa929285de61e625d034/TauCeti/Geometry/RealAlgebraic/CAD/Existence.lean}{Existence of adapted cylindrical algebraic decompositions}.
+\href{https://github.com/TauCetiProject/TauCeti/blob/9c9c0563d71fe407bc4baa929285de61e625d034/TauCeti/Geometry/RealAlgebraic/Semialgebraic/QuantifierElimination.lean}{Quantifier elimination from projection closure}.
+Tau Ceti. Версия \texttt{9c9c0563}, 2026.
 
 \bibitem{paHex}
-Lean FRO. \href{https://github.com/leanprover/hex-rcf/tree/670b75dbc3bb29c07dcc2a0b5cd54084347c4be5}{Пакет \texttt{hex-rcf} для Lean~4}.
-Тактика \texttt{rcf}, модули \texttt{Carrier}, \texttt{Cells} и \texttt{Decision}.
-Версия \texttt{670b75db}, 2026.
+Morrison K. \href{https://github.com/leanprover/hex-rcf/blob/c8ce69e0e284d49419facc678c49291b9ecf1c94/HexRCF.lean}{Пакет \texttt{hex-rcf} для Lean~4}.
+Модули \href{https://github.com/leanprover/hex-rcf/blob/c8ce69e0e284d49419facc678c49291b9ecf1c94/HexRCF/Builder.lean}{\texttt{Builder}},
+\href{https://github.com/leanprover/hex-rcf/blob/c8ce69e0e284d49419facc678c49291b9ecf1c94/HexRCF/DecisionCheck.lean}{\texttt{DecisionCheck}},
+\href{https://github.com/leanprover/hex-rcf/blob/c8ce69e0e284d49419facc678c49291b9ecf1c94/HexRCF/Soundness.lean}{\texttt{Soundness}}
+и \href{https://github.com/leanprover/hex-rcf/blob/c8ce69e0e284d49419facc678c49291b9ecf1c94/HexRCF/Tactic.lean}{\texttt{Tactic}}.
+Lean FRO. Версия \texttt{c8ce69e0}, 2026.
 
 \bibitem{paCAD}
-Vermande Q. Cylindrical Algebraic Decomposition.
+Cohen C., Djalal B., Vermande Q. Cylindrical Algebraic Decomposition.
 Mathematical Components.
 \href{https://github.com/math-comp/cad/blob/52e6b88b8801b79d2a906332b7c42960dcf27b8f/theories/cylinder.v}{Модуль \texttt{cylinder}}.
 Версия \texttt{52e6b88b}, 2025.
 
-\bibitem{paCooper}
-Cooper D.~C.
-\href{https://www21.in.tum.de/teaching/logik/SS16/Exercises/Cooper.pdf}{Theorem Proving in Arithmetic without Multiplication} //
-Machine Intelligence. Vol.~7. Edinburgh University Press, 1972. P.~91--99.
+\bibitem{paMini}
+Guéneau A., Pottier F. MiniCooper. Алгоритм Купера на Coq.
+Модули \href{https://github.com/Armael/minicooper/blob/3f051307039456a88cf093921278b0dcf224f7cf/src/Theory.v}{\texttt{Theory}}
+и \href{https://github.com/Armael/minicooper/blob/3f051307039456a88cf093921278b0dcf224f7cf/src/Tactic.v}{\texttt{Tactic}}.
+Версия \texttt{3f051307}, 2019.
 
 \bibitem{paCooperCode}
-Baek S. \href{https://github.com/avigad/qelim/tree/b7d22864f1f0a2d21adad0f4fb3fc7ba665f8e60/lia/cooper}{\texttt{qelim}. Алгоритм Купера на Lean~3}.
-Модули \texttt{qe} и \texttt{correctness}. Версия \texttt{b7d22864}, 2018.
+Baek S. \texttt{qelim}. Алгоритм Купера на Lean~3.
+Модули \href{https://github.com/avigad/qelim/blob/b7d22864f1f0a2d21adad0f4fb3fc7ba665f8e60/lia/cooper/qe.lean}{\texttt{qe}}
+и \href{https://github.com/avigad/qelim/blob/b7d22864f1f0a2d21adad0f4fb3fc7ba665f8e60/lia/cooper/correctness.lean}{\texttt{correctness}}.
+Версия \texttt{b7d22864}, 2018.
+
+\bibitem{paNat}
+Presburger's Theorem in Lean 4.36.0. Проект \texttt{harrytong/presburger\_lean}.
+\href{https://github.com/harrytong/presburger_lean/blob/0db096768f4d7f1283dc3f16e7cc96c6d44a57c4/Presburger.lean}{Модуль \texttt{Presburger}, разделы 6 и 6A}.
+Версия \texttt{0db09676}, 2026.
+
+\bibitem{paOmega}
+Lean FRO. Тактика \href{https://github.com/leanprover/lean4/blob/345a0dfb005e8ece9c062edbc9950a1ba9e72aaf/src/Lean/Elab/Tactic/Omega.lean}{\texttt{omega}} в Lean~4.
+Модули \href{https://github.com/leanprover/lean4/blob/345a0dfb005e8ece9c062edbc9950a1ba9e72aaf/src/Lean/Elab/Tactic/Omega/Core.lean}{\texttt{Omega.Core}}
+и \href{https://github.com/leanprover/lean4/blob/345a0dfb005e8ece9c062edbc9950a1ba9e72aaf/src/Lean/Elab/Tactic/Omega/Frontend.lean}{\texttt{Omega.Frontend}}.
+Версия \texttt{345a0dfb}, 2026.
+
+\bibitem{paMath}
+The mathlib Community. Lean~4.
+\href{https://github.com/leanprover-community/mathlib4/blob/52e777f7c0cc7e62586e936544c7e4b065143858/Mathlib/Tactic/Linarith/Frontend.lean}{Mathlib.Tactic.Linarith.Frontend}.
+Тактики \texttt{linarith} и \texttt{nlinarith}.
+Версия \texttt{52e777f7}, 2026.

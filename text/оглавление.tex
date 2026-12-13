@@ -6,15 +6,18 @@
 \renewcommand*{\l@section}[2]{%
   \begingroup
   \renewcommand*{\numberline}[1]{Глава~##1.\enspace}%
+  \ifnum\value{page}>4\relax
+    \addvspace{0.25em}\vspace{-0.45em}%
+  \fi
   \standardsectionentry{#1}{#2}%
   \endgroup}
-\renewcommand*{\l@subsection}{\@dottedtocline{2}{1.5em}{2.8em}}
+\renewcommand*{\l@subsection}{\@dottedtocline{2}{1.5em}{3.1em}}
 \makeatother
 \newcommand*{\continuetoc}{%
   \newpage
-  \linespread{1.28}\selectfont
+  \linespread{1.02}\selectfont
   \section*{Оглавление}}
-\linespread{1.28}\selectfont
+\linespread{1.02}\selectfont
 \pdfbookmark[1]{Оглавление}{contents}
 \tableofcontents
 \endgroup

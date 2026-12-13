@@ -15,7 +15,7 @@
 \definecolor{link}{HTML}{22476E}
 \usepackage[unicode,colorlinks,linkcolor=link,urlcolor=link,citecolor=link]{hyperref}
 \hypersetup{pdfauthor={Р. А. Гибадулин},
-  pdftitle={Алгоритм Тарского и его обобщения},
+  pdftitle={Границы элиминации кванторов в расширениях вещественно замкнутых полей и кольцах определимых функций},
   pdfsubject={Элиминация кванторов над полями и в кольцах определимых функций}}
 \usepackage{bookmark}
 \setlength{\parindent}{1.25cm}
@@ -28,6 +28,14 @@
 \newtheorem{theorem}{Теорема}[section]
 \newtheorem{definition}{Определение}[section]
 \newtheorem{proposal}{Утверждение}[section]
+\newcommand{\thesispart}[1]{%
+  \clearpage
+  \refstepcounter{part}%
+  \addcontentsline{toc}{part}{Часть \thepart. #1}%
+  \noindent{\color{link}\large\bfseries Часть \thepart\par}
+  \vspace{3pt}
+  \noindent{\LARGE\bfseries #1\par}
+  \vspace{5pt}\hrule\vspace{10pt}}
 \begin{document}
 \input{титульный лист.tex}
 \setcounter{page}{2}
@@ -37,16 +45,30 @@
 \clearpage
 \input{введение.tex}
 \clearpage
+\thesispart{История и классические методы}
 \input{описание алгоритма.tex}
-\clearpage
-\input{реализация.tex}
 \clearpage
 \input{comparison.tex}
 \input{recent.tex}
+\input{a2.tex}
 \clearpage
 \input{provers.tex}
-\clearpage
+\thesispart{Связи с соседними задачами}
+\section{Проекция, существование и вычисление}\label{sec:bridges}
+\input{c0.tex}
+\input{b1.tex}
+\input{b2.tex}
+\input{b3.tex}
+\input{b4.tex}
+\input{b5.tex}
 \addtocontents{toc}{\protect\continuetoc}
+\thesispart{Границы применимости}
+\section{Поле и язык функций}\label{sec:field-boundary}
+\input{c1.tex}
+\input{c2.tex}
+\input{k1.tex}
+\input{c4.tex}
+\clearpage
 \input{series-limits.tex}
 \input{series-method.tex}
 \input{fourier-criterion.tex}
@@ -57,13 +79,32 @@
 \clearpage
 \input{phase-extensions.tex}
 \clearpage
+\section{Препятствия к элиминации}\label{sec:obstructions}
+\input{d2.tex}
+\input{d1.tex}
+\input{d3.tex}
+\input{d4.tex}
+\input{d5.tex}
 \addtocontents{toc}{\protect\continuetoc}
+\thesispart{Элиминация по функциям и операторам}
 \input{function-algebras.tex}
 \input{function-literature.tex}
-\input{function-examples.tex}
+\input{e4.tex}
 \clearpage
 \input{higher-types.tex}
+\input{k2.tex}
+\input{k4.tex}
+\input{e3.tex}
+\thesispart{Реализация и тесты}
+\input{реализация.tex}
+\input{function-examples.tex}
+\input{k3.tex}
+\input{g1.tex}
 \clearpage
+% Заключение, библиография и приложения идут после пяти частей.
+\makeatletter
+\def\toclevel@section{0}
+\makeatother
 \input{заключение.tex}
 \clearpage
 \input{список литературы.tex}
