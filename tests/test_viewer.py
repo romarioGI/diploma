@@ -100,6 +100,29 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(page.count("<table>"), frames)
         self.assertIn("совместимость", page)
 
+    def test_real_series_api_and_export(self):
+        params = dict(field="real",
+                      formula="exists x. converges(x,[0],[0,0,1],[1,0,-1]) and cos(x)=a")
+        data = self.send("solve", params)
+        self.assertEqual(data["loci"][0]["count"], 4)
+        self.assertEqual(data["result"], "a + 1 = 0 or a = 0 or a - 1 = 0")
+        for path in ("", "export"):
+            page = self.send(path, params)
+            self.assertIn("Переход к многочленам", page)
+            self.assertIn("<svg", page)
+            self.assertIn("t^3 - t = 0", page)
+        params["formula"] = "exists x. sum_is(x,[0,1,0,-1],[0,0,2,-1],[2,-1,-2,1],a)"
+        report = self.send("solve", params)
+        self.assertEqual(report["result"], "3*a + 1 = 0 or 5*a + 1 = 0 or a - 1 = 0")
+        # z²/(1−z²) = −1 + 1/(1−z²). The constant has imaginary part zero.
+        self.assertEqual(report["loci"][0]["regular"][1], "-1")
+        page = self.send("export", params)
+        self.assertIn("z^4 = 1", page)
+        self.assertIn(report["result"], page)
+        with self.assertRaises(HTTPError) as err:
+            self.send("solve", dict(field="real", formula="exists x. fcos(x,1)=0"))
+        self.assertEqual(err.exception.code, 400)
+
     def test_command_line(self):
         cmd = [sys.executable, "-m", "tarski"]
         with tempfile.TemporaryDirectory() as folder:

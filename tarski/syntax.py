@@ -177,7 +177,7 @@ def _prefix(t):
     return value
 
 
-def _grammar():
+def _grammar(analytic=False):
     # Keep one grammar for terms and formulae: only a complete parenthesized
     # subexpression determines whether (x + 1) or (x = 1) was intended.
     expr, signed, implication = pp.Forward(), pp.Forward(), pp.Forward()
@@ -206,7 +206,32 @@ def _grammar():
     binder = (lp + quant + rp) | (quant + pp.Opt(pp.Suppress(pp.one_of(". , :"))))
     scope = (binder + expr).set_parse_action(
         lambda t: Quantifier(t[0], sp.Symbol(t[1]), _as_formula(t[2])))
-    atom = scope | (lp + expr + rp) | truth | number | variable
+    primary = variable
+    if analytic:
+        from .series import make_function, sum_predicate
+        comma = pp.Suppress(",")
+        coeffs = (pp.Suppress("[") + pp.Group(expr + pp.ZeroOrMore(comma + expr))
+                  + pp.Suppress("]"))
+        call = (pp.one_of("sin cos exp taylor fcos fsin converges", as_keyword=True)
+                + lp + expr + pp.Opt(comma + ((coeffs + comma + coeffs + pp.Opt(comma + coeffs)) | expr)) + rp)
+        paired = (pp.Keyword("sum_is") + lp + expr + comma + coeffs + comma + coeffs
+                  + comma + coeffs + comma + expr + rp)
+
+        def function(t):
+            args = []
+            for part in t[1:]:
+                if isinstance(part, pp.ParseResults):
+                    args.append(tuple(_as_term(c).value for c in part))
+                else:
+                    args.append(_as_term(part).value)
+            if t[0] == "sum_is":
+                return sum_predicate(*args)
+            value = make_function(t[0], args)
+            if t[0] == "converges":
+                return Atom(value, "=")
+            return _Term(value, 1, 0)
+        primary = (paired | call).set_parse_action(function) | variable
+    atom = scope | (lp + expr + rp) | truth | number | primary
     plusminus = pp.Regex(r"-(?!>)|[+−]").set_parse_action(lambda t: _NORMAL.get(t[0], t[0]))
     power = (atom + pp.Opt(tokens("^") + signed)).set_parse_action(_fold)
     signed <<= (pp.ZeroOrMore(plusminus) + power).set_parse_action(_prefix)
@@ -224,11 +249,11 @@ def _grammar():
 _GRAMMAR = _grammar()
 
 
-def _parse(text: str):
+def _parse(text: str, grammar=_GRAMMAR):
     if not isinstance(text, str):
         raise ValueError("Ожидалась строка с выражением")
     try:
-        return _GRAMMAR.parse_string(text, parse_all=True)[0]
+        return grammar.parse_string(text, parse_all=True)[0]
     except pp.ParseBaseException as exc:
         raise ValueError(f"Ошибка записи в позиции {exc.loc + 1}. Проверьте скобки и операторы.") from exc
     except RecursionError as exc:
@@ -238,6 +263,11 @@ def _parse(text: str):
 def parse(text: str) -> Formula:
     """Parse one complete formula. Unsupported syntax raises ValueError."""
     return _as_formula(_parse(text))
+
+
+def parse_real(text: str) -> Formula:
+    """Parse the real analytic fragment separately from the language of rings."""
+    return _as_formula(_parse(text, _grammar(analytic=True)))
 
 
 def parse_term(text: str) -> sp.Expr:

@@ -42,3 +42,50 @@ python -m tarski --field acf0 'exists x. x^2+1=0'
 В интервале $(1,2)$ лежит один корень. Третья команда воспроизводит
 сравнение в главе~\ref{sec:program}. Две последние команды дают ответы
 \texttt{false} и \texttt{true}. Меняется область квантификации.
+
+\clearpage
+\section*{Приложение Б. Эксперименты с рядами}
+\addcontentsline{toc}{section}{Приложение Б. Эксперименты с рядами}
+
+Для формул с рядами в приложении выбран отдельный режим
+\texttt{real} над полем действительных чисел. В браузере ему
+соответствует пункт «Тригонометрия и ряды». Ключ \verb|--demo|
+печатает замену переменных и ход элиминации.
+
+\subsection*{Точные образы функций}
+\begin{verbatim}
+python -m tarski --field real 'exists x. exp(x)+exp(-x)=a'
+python -m tarski --field real 'exists x. fcos(x,1/2)=a'
+python -m tarski --field real 'exists x. taylor(x,[1],[1,-1/2])=a'
+\end{verbatim}
+Множества значений $a$ равны $[2,+\infty)$, $[-1/3,1]$ и $\{0\}\cup[2/3,2]$ соответственно. В краткой записи \texttt{fcos(x,r)}
+суммирование начинается с $n=1$ при коэффициентах $r^n$.
+В полной записи \texttt{fcos(x,P,Q)} используются коэффициенты
+дроби $P/Q$ с $n=0$, включая постоянную составляющую.
+У \texttt{fsin} те же правила. Все списки записываются
+начиная со свободного члена.
+
+\subsection*{Сходимость и проекция на параметр}
+\begin{verbatim}
+python -m tarski --field real --html phases.html \
+  'exists x. sum_is(x,[0,1,0,-1],[0,0,2,-1],[2,-1,-2,1],a'
+python -m examples.series
+\end{verbatim}
+Предикат принимает фазу, два числителя, общий знаменатель
+и требуемое значение суммы. Для проверки только сходимости
+служит \texttt{converges} с теми же первыми четырьмя аргументами.
+В файле \texttt{phases.html} строятся окружность, сведение
+к многочленам и таблицы. Для воспроизведения независимой сверки
+и условного метода подраздела~\ref{sec:image} в Python можно выполнить
+\begin{verbatim}
+from tarski import convergence_locus, solve_image
+
+d = convergence_locus([0], [0,0,1], [1,0,-1])
+assert d["count"] == 4 and d["rotation"] == ["1","0"]
+
+r = solve_image("u^2=a and u>1/2", error="1/4",
+                polynomial="3/4*(4*(2*x-1)^3-3*(2*x-1))")
+print(r["result"])
+\end{verbatim}
+Последний ответ равносилен $1/4<a\le1$ при доказанных
+в подразделе~\ref{sec:image} предпосылках о функции $h$.

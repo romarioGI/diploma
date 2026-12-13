@@ -115,6 +115,45 @@ def evaluate(f, signs) -> bool:
     return a == b if f.op == "<->" else not a or b
 
 
+def _linear_intervals(formula):
+    """Merge adjacent true cells of a univariate answer with rational cuts."""
+    polys = set(polynomials(formula))
+    if not 2 <= len(polys) <= 128:
+        return formula
+    bounds = {p: linear_bound(p) for p in polys}
+    if None in bounds.values() or len({x for x, _ in bounds.values()}) != 1:
+        return formula
+    # linear_bound requires positive leading coefficient. A row is negative
+    # before its cut, zero at the cut, and positive after it.
+    rows = sorted(polys, key=lambda p: bounds[p][1])
+    if len({bounds[p][1] for p in rows}) != len(rows):
+        return formula
+    end = 2 * len(rows)
+    parts, start = [], None
+    for i in range(end + 2):
+        hit = i <= end and evaluate(formula, {
+            p: (-1 if i < 2*j+1 else 0 if i == 2*j+1 else 1)
+            for j, p in enumerate(rows)})
+        if hit and start is None:
+            start = i
+        if not hit and start is not None:
+            last = i - 1
+            left = True if start == 0 else Atom(rows[(start-1)//2], ">=" if start % 2 else ">")
+            right = True if last == end else Atom(rows[last//2], "<=" if last % 2 else "<")
+            parts.append(combine("and", (left, right)))
+            start = None
+    return combine("or", parts)
+
+
+def _substitute_rational(f, x, value):
+    """Specialize a quantifier-free formula at an exact rational point."""
+    if isinstance(f, bool):
+        return f
+    if isinstance(f, Atom):
+        return condition(f.poly.xreplace({x: value}), SIGNS[f.op])
+    return logical(f.op, tuple(_substitute_rational(a, x, value) for a in f.args))
+
+
 def merge_cases(p, children):
     """Compile the ternary sign decision tree, sharing equal outcomes."""
     valid = {s: f for s, f in children.items() if f is not None}
@@ -177,6 +216,24 @@ class Elimination:
                                       f"Связка сохраняется ({body.op}).")
                 inner = self.project(kind, x, combine(body.op, active))
                 return combine(body.op, (fixed, inner))
+
+            # A forced phase often appears as a repeated linear factor,
+            # e.g. sin(θ)=1 becomes (t-1)²=0. Specialize a parametric
+            # conjunction at its unique possible witness (dual for ∀).
+            op, rel = ("and", "=") if kind == "exists" else ("or", "!=")
+            if body.op == op and any(p.free_symbols - {x} for p in inputs):
+                for part in body.args:
+                    if (isinstance(part, Atom) and part.op == rel
+                            and part.poly.free_symbols == {x}):
+                        radical = univariate(part.poly, x).sqf_part()
+                        if radical.degree() == 1:
+                            point = -radical.TC() / radical.LC()
+                            result = _substitute_rational(body, x, point)
+                            if self.trace:
+                                self.notes.append(f"Для {kind} {x} достаточно проверить {x} = {point}. "
+                                                  f"Это единственный корень многочлена "
+                                                  f"в условии ({render(part)}). Итог — {render(result)}.")
+                            return result
 
             # A finite union of finite root sets cannot cover an infinite
             # field. For a disjunction of equations at least one polynomial
@@ -242,22 +299,36 @@ class Elimination:
 def solve(formula: str, *, trace: bool = True, field: str = "rcf",
           method: str = "table") -> dict:
     """Return a parseable quantifier-free result and optionally its sign tables."""
-    if method not in ("table", "isolate") or (field != "rcf" and method != "table"):
+    if method not in ("table", "isolate") or (field not in ("rcf", "real") and method != "table"):
         raise ValueError("Для RCF выберите table или isolate. В ACF₀ доступен только метод НОД.")
     session = Elimination(trace, method)
     try:
-        tree = parse(formula)
-        if field == "rcf":
+        extra = {}
+        if field == "real":
+            from .syntax import parse_real
+            from .series import reduce_real
+            tree, charts, loci, shifts = reduce_real(parse_real(formula), trace)
+            if trace:
+                extra = {"reduction": render(tree), "charts": charts, "loci": loci, "shifts": shifts}
+        else:
+            tree = parse(formula)
+        if field in ("rcf", "real"):
             answer = session.eliminate(tree)
         elif field == "acf0":
             from .acf import eliminate_acf
             answer = eliminate_acf(tree, session.notes if trace else None)
         else:
-            raise ValueError("Поле должно быть rcf или acf0.")
+            raise ValueError("Выберите rcf, real или acf0.")
+        if field == "real":
+            simplified = _linear_intervals(answer)
+            if trace and simplified != answer:
+                session.notes.append("В ответе объединены соседние точки и интервалы "
+                                     "с одинаковым значением формулы.")
+            answer = simplified
         result = render(answer)
         if re.search(r"[0-9]{3601}", result):
             raise LimitExceeded("Коэффициент результата превышает предел в 3600 цифр.")
         return {"formula": formula, "field": field, "result": result,
-                "steps": session.steps, "notes": session.notes}
+                "steps": session.steps, "notes": session.notes, **extra}
     except RecursionError as exc:
         raise LimitExceeded("Слишком глубокое дерево разбора случаев.") from exc

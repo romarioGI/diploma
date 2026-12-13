@@ -52,8 +52,8 @@ def factors(p: Expr) -> tuple[int, tuple]:
     out = []
     for f, m in parts:
         u, sign = primitive(f)
-        s *= sign ** m
-        out.append((u, m))
+        s *= sign ** int(m)
+        out.append((u, int(m)))
     return s, tuple(out)
 
 
@@ -155,7 +155,7 @@ def sign_of(p: Expr, conditions: dict[Expr, int]) -> int:
             s *= a ** power
     if missing is not None:
         raise Split(missing)
-    return s
+    return int(s)
 
 
 @lru_cache(maxsize=4096)

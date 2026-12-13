@@ -26,7 +26,7 @@ def main():
     parser = argparse.ArgumentParser(prog="python -m tarski",
                                      description="Элиминация кванторов и таблицы знаков")
     parser.add_argument("formula", nargs="?", help="формула в кавычках или через stdin")
-    parser.add_argument("--field", choices=("rcf", "acf0"), default="rcf", help="поле (по умолчанию rcf)")
+    parser.add_argument("--field", choices=("rcf", "real", "acf0"), default="rcf", help="real для рядов и тригонометрии над ℝ, rcf по умолчанию")
     parser.add_argument("--method", choices=("table", "isolate"), default="table",
                         help="таблицы или изоляция корней на шагах без параметров")
     output = parser.add_mutually_exclusive_group()

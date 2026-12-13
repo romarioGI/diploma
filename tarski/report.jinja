@@ -33,6 +33,8 @@ td.hit{background:var(--mint)!important;color:var(--sea);font-weight:bold}td.mis
 .frame .note{margin-top:.6rem}p,li{overflow-wrap:anywhere}.matrix{max-width:max-content}a{color:var(--sea)}
 @media(max-width:600px){main{margin-top:1rem}.tab,button,.move{font-size:.91rem;padding:.55rem .65rem}th,td{padding:.6rem}td:first-child{max-width:40vw;white-space:normal}}
 @media print{.controls,nav,.toggle{display:none}.frame{display:block;break-inside:avoid}.answer,.answer code{background:white;color:black}}
+.locus{display:flex;align-items:center;gap:1.6rem;flex-wrap:wrap;border-top:1px solid var(--line);padding:.8rem 0}
+.locus svg{flex:0 0 196px;margin:auto}.locus>div{flex:1 1 270px}.reduced{padding:.8rem;background:#edf3f6;border-radius:8px}
 </style>
 <body><main>
 <header><div><div class="tag">Алгоритм Тарского</div><h1>Таблицы знаков</h1></div>
@@ -46,10 +48,17 @@ td.hit{background:var(--mint)!important;color:var(--sea);font-weight:bold}td.mis
 <div class="inline"><label class="wide">Формула первого порядка
 <input name="formula" autocomplete="off" spellcheck="false" required value="{{ params.get('formula','exists x. x^2=a and x>1') }}"></label></div>
 <div class="inline"><label>Поле<select name="field"><option value="rcf">Вещественно замкнутое</option>
+<option value="real" {{ 'selected' if params.get('field')=='real' else '' }}>ℝ · тригонометрия и ряды</option>
 <option value="acf0" {{ 'selected' if params.get('field')=='acf0' else '' }}>Алгебраически замкнутое · char 0</option></select></label>
-<label>Шаг без параметров в RCF<select name="method"><option value="table">Насыщение таблицы</option>
+<label>Метод для числового шага<select name="method"><option value="table">Насыщение таблицы</option>
 <option value="isolate" {{ 'selected' if params.get('method')=='isolate' else '' }}>Изоляция и проверка по Штурму</option></select></label></div>
 <p class="muted">Допустимы ∃, ∀, and, or, not, → и ↔. Умножение записывается через *. Для ACF₀ выберите первый метод и используйте только = и !=. Алгоритм НОД включится автоматически.</p>
+<details><summary>Как задать ряды в режиме «ℝ · тригонометрия и ряды»</summary>
+<p>Пример с параметром · <code>exists x. fcos(x,1/2)=a</code>. Это сумма cos(nx)/2ⁿ от n = 1. Доступны также sin, cos, exp и fsin.</p>
+<p>В записи <code>taylor(x,[1],[1,-1/2])</code> списки задают числитель и знаменатель производящей функции от младшей степени. Ряд суммируется на [−1, 1], вне отрезка значение равно нулю.</p>
+<p>Для проверки сходимости суммы aₙ cos(nx) + bₙ sin(nx) с n = 0 введите два числителя и общий знаменатель. Попробуйте <code>exists x. converges(x,[0],[0,0,1],[1,0,-1]) and cos(x)=a</code>.</p>
+<p>Предикат <code>sum_is</code> дополнительно проверяет, равна ли сумма последнему аргументу. Если ряд расходится, предикат ложен при любом значении этого аргумента. Пример с четырьмя фазами сходимости и тремя значениями суммы · <code>exists x. sum_is(x,[0,1,0,-1],[0,0,2,-1],[2,-1,-2,1],a)</code>.</p>
+</details>
 <div class="actions"><button>Показать решение</button><button class="secondary" formaction="/export">Сохранить HTML</button></div>
 </form>
 <form class="roots" method="post" action="/#answer">
@@ -73,7 +82,35 @@ td.hit{background:var(--mint)!important;color:var(--sea);font-weight:bold}td.mis
 {% if error %}<section class="error" id="answer">{{ error }}</section>
 {% elif data and 'formula' in data %}
 <section class="answer" id="answer"><p>{{ data.formula }}</p>
-<div class="tag">Результат · {{ 'ACF₀' if data.field=='acf0' else 'RCF' }}</div><code>{{ data.result }}</code></section>
+<div class="tag">Результат · {{ {'acf0':'ACF₀','real':'ℝ · ряды','rcf':'RCF'}[data.field] }}</div><code>{{ data.result }}</code></section>
+{% if 'reduction' in data %}
+<article><div class="tag">От ряда к таблице</div><h2>Переход к многочленам</h2>
+{% for shift in data.shifts %}<p>{{ shift }}</p>{% endfor %}
+{% for locus in data.loci %}
+<div class="locus">
+<svg viewBox="-125 -125 250 250" width="196" height="196" role="img" aria-label="Фазы сходимости за период">
+<path d="M-102 0H102 M0 -102V102" stroke="#bfd0d8" fill="none"/>
+<circle r="88" stroke="{{ '#096555' if locus.kind=='all' else '#94aab6' }}" stroke-width="{{ 5 if locus.kind=='all' else 1.5 }}" fill="none"/>
+<g font-size="12" text-anchor="middle" fill="#51677a"><text x="109" y="5">0</text><text x="-109" y="5">π</text>
+<text y="-105">π/2</text><text y="115">3π/2</text></g>
+{% for x,y in locus.points %}<circle cx="{{ (88*x)|round(5) }}" cy="{{ (-88*y)|round(5) }}" r="{{ 3 if locus.count>32 else 5 }}" fill="#096555"/>{% endfor %}
+</svg>
+<div><h3>Сходимость · фаза {{ locus.phase }}</h3>
+<p>Коэффициенты при косинусах и синусах задают функции <code>A(z) = {{ locus.generators[0] }}</code> и <code>B(z) = {{ locus.generators[1] }}</code>.</p>
+{% if locus.kind=='all' %}<p>Ряд сходится на всей окружности.</p>
+{% elif locus.kind=='empty' %}<p>Ряд не сходится ни при одной фазе.</p>
+{% else %}<p>Число точек за период — <b>{{ locus.count }}</b>. Зелёные точки отмечают фазы сходимости. Они показаны приближённо.</p>
+<p>Для t = tan(θ/2) проверяем <code>{{ locus.polynomial }} = 0</code>. Фаза π {{ 'входит' if locus.pole else 'не входит' }} в ответ.</p>
+<p>Для z = exp(iθ) то же множество задаёт <code>z^{{ locus.count }} = {{ locus.orientation }}</code>.</p>
+<p>В этих точках сумма равна действительной части <code>{{ locus.regular[0] }}</code> плюс мнимая часть <code>{{ locus.regular[1] }}</code>. Остальные слагаемые попарно сокращаются.</p>
+{% endif %}
+<p class="muted">Степень выделенного знаменателя — {{ locus.degree }}. Проверено коэффициентов — {{ locus.checks }}.</p>
+</div></div>{% endfor %}
+{% for chart in data.charts %}<p>{{ chart.description }}</p>{% endfor %}
+<p class="reduced"><code>{{ data.reduction }}</code></p>
+{% if data.charts %}<p class="note">Число решений в таблице относится к новой координате. Одной фазе могут соответствовать бесконечно многие значения исходной переменной.</p>{% endif %}
+</article>
+{% endif %}
 {% for step in data.steps %}
 {% set stepid=loop.index %}
 <article><div class="tag">Шаг {{ stepid }} / {{ loop.length }} · {{ 'Изоляция корней' if step.method=='isolate' else 'Насыщение' }}</div>

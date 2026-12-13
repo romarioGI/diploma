@@ -46,6 +46,19 @@ def demonstration(data: dict) -> str:
             lines.append("Число корней    q<0 {negative}    q=0 {zero}    q>0 {positive}".format(**data["counts"]))
     else:
         lines.append(data["formula"])
+        if "reduction" in data:
+            lines.extend(data["shifts"])
+            for locus in data["loci"]:
+                count = "вся окружность" if locus["kind"] == "all" else locus["count"]
+                lines.append(f"A(z) = {locus['generators'][0]}    B(z) = {locus['generators'][1]}")
+                lines.append(f"Фаза {locus['phase']}. Сходимость за период — {count}. "
+                             f"g(t) = {locus['polynomial']}. Точка π — {'да' if locus['pole'] else 'нет'}.")
+                if "regular" in locus:
+                    a, b = locus["regular"]
+                    lines.append(f"z = exp(iθ), z^{count} = {locus['orientation']}. "
+                                 f"На этих фазах сумма равна Re({a}) + Im({b}).")
+            lines.extend(c["description"] for c in data["charts"])
+            lines.append("Сведение к многочленам    " + data["reduction"])
         for step in data["steps"]:
             lines.append(f"\n{step['quantifier']} {step['variable']}. ({step['body']})")
             for branch in step["branches"]:
