@@ -139,3 +139,48 @@ $u=(1+2i\sqrt2)/3$. Последние два аргумента в обоих �
 задают $m$ и $d$. Команда \texttt{python -m examples.parameters}
 воспроизводит также пример с четырьмя наблюдениями и проверяет
 равносильность ответа для~\eqref{eq:changing-domain} на всей прямой.
+
+\clearpage
+\section*{Приложение Г. Зависимые фазы и кольца функций}
+\addcontentsline{toc}{section}{Приложение Г. Зависимые фазы и кольца функций}
+
+\subsection*{Вещественное время и алгебраические фазы}
+\begin{verbatim}
+python -m tarski --orbit exists 'cos(x)+cos(y)=a'
+python -m tarski --orbit exists --json 'cos(x)=1 and cos(y)=a'
+python -m tarski --phase --phases t,s --demo \
+  'exists t. c*(cos(t)-cos(s))=0 and sin(t)=b'
+\end{verbatim}
+В первом запросе $x=t$, $y=\sqrt2\,t$, $t\ge0$. Получаем
+$-2<a\le2$. Во втором ответ над всеми вещественными параметрами
+не полуалгебраичен. Поле \texttt{core} даёт условие $a=1$
+на алгебраических параметрах. В третьем примере $s,t$ принадлежат
+сорту алгебраических фаз. Ответ равносилен
+$b=0\land(c=0\lor s=0)$.
+
+\subsection*{Разбиение по знаку функции}
+\begin{verbatim}
+python -m tarski --functions --dimension 2 --demo \
+  'exists f. vol2(f=0)=1 and vol1(f>0)=24 and
+   chi(f>0)=0 and chi(f=0)=-3 and dim0(f<0)'
+python -m tarski --partition --parts 3 --html square.html
+python -m tarski --partition --parts 4 --demo
+\end{verbatim}
+Сравните последнюю таблицу первого запроса с рисунком
+в подразделе~\ref{sec:func-computation}. Во втором и третьем примерах
+значения длины, числа точек и характеристики одномерной части
+можно изменить ключами \verb|--length|, \verb|--points| и \verb|--chi|.
+
+\subsection*{Целые параметры и общий отчёт}
+\begin{verbatim}
+python -m tarski --functions --integers n \
+  'exists n. 2*n=chi(f>0)'
+python -m tarski --functions --integers q \
+  'exists g. vol1(f>0 and g>0)=t and chi(f>0 and g>0)=q'
+python -m examples.extensions --html examples.html
+\end{verbatim}
+В первом случае проверяется чётность характеристики. Во втором
+получается условие на $f,t,q$, которое при $\dim\{f>0\}=1$
+равносильно~\eqref{eq:func-length-chi}. Последняя команда
+заново выполняет вычисления и собирает их в один файл. В него
+входит и задача~\eqref{eq:func-game} для всего квадрата и $N=4$.

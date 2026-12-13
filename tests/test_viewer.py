@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 
 import uvicorn
 
+from examples.extensions import SQUARE, run
 from tarski import solve
 from tarski.web import app, html
 
@@ -122,6 +123,44 @@ class ViewerTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as err:
             self.send("solve", dict(field="real", formula="exists x. fcos(x,1)=0"))
         self.assertEqual(err.exception.code, 400)
+
+    def test_thesis_examples_in_server_and_export(self):
+        examples = [
+            (dict(mode="phase", phases="t,s",
+                  formula="exists t. c*(cos(t)-cos(s))=0 and sin(t)=b"), "Проверено разбиений"),
+            (dict(mode="orbit", formula="cos(x)=1 and cos(y)=a", quantifier="exists"),
+             "Множество ответов не полуалгебраично"),
+            (dict(mode="functions", dimension="2", formula=SQUARE), "Пример допустимого разбиения"),
+            (dict(mode="functions", integers="n", formula="exists n. 2*n=chi(f>0)"), "Целые переменные"),
+            (dict(mode="partition", length="7/2", points="3", chi="-3", parts="4"), "(1/12, 2/3)"),
+        ]
+        for params, label in examples:
+            with self.subTest(params=params):
+                data = self.send("solve", params)
+                self.assertEqual(data["mode"], params["mode"])
+                if params["mode"] == "orbit":
+                    self.assertIsNone(data["result"])
+                    self.assertEqual(data["status"], "nonsemialgebraic")
+                if params.get("formula") == SQUARE:
+                    self.assertEqual(len(data["steps"][0]["witness"]), 3)
+                for path in ("", "export"):
+                    report = self.send(path, params)
+                    self.assertIn(label, report)
+                    self.assertNotIn("<script", report)
+                    self.assertEqual('name="formula"' in report, path == "")
+
+    def test_gallery(self):
+        examples = run()
+        self.assertEqual(len(examples), 11)
+        report = html(gallery=examples)
+        self.assertNotIn("<script", report)
+        ids = re.findall(r' id="([^"]+)"', report)
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertTrue(set(re.findall(r' (?:for="|href="#)([^"]+)"', report)) <= set(ids))
+        for i, example in enumerate(examples, 1):
+            self.assertIn(f'ex{i}', ids)
+            self.assertIn(example['title'], report)
+        self.assertIn('(7/10, 2/3)', report)
 
     def test_command_line(self):
         cmd = [sys.executable, "-m", "tarski"]

@@ -7,17 +7,41 @@ from .sturm import explain_sturm
 from .syntax import parse_term
 
 
+_ROOT_FIELDS = {"p", "q", "var", "left", "right"}
+_INPUTS = {
+    "qe": {"formula", "method", "field"},
+    "sturm": _ROOT_FIELDS,
+    "compare": _ROOT_FIELDS,
+    "functions": {"formula", "dimension", "integers"},
+    "partition": {"length", "points", "chi", "parts"},
+    "phase": {"formula", "phases"},
+    "orbit": {"formula", "quantifier"},
+}
+
+
 def calculate(params: dict, *, trace=True) -> dict:
     if not isinstance(params, dict) or not all(isinstance(v, str) for v in params.values()):
         raise ValueError("Ожидаются текстовые поля запроса.")
     mode = params.get("mode", "qe")
+    if mode not in _INPUTS or params.keys() - {"mode"} - _INPUTS[mode]:
+        raise ValueError("Неизвестный режим или параметр запроса.")
     if mode == "qe":
-        if params.keys() - {"mode", "formula", "method", "field"}:
-            raise ValueError("Неизвестный параметр формулы.")
         return solve(params.get("formula", ""), trace=trace, field=params.get("field", "rcf"),
                      method=params.get("method", "table"))
-    if mode not in ("sturm", "compare") or params.keys() - {"mode", "p", "q", "var", "left", "right"}:
-        raise ValueError("Неизвестный режим или параметр запроса.")
+    if mode == "functions":
+        from . import functions
+        return functions.calculate(params, trace=trace)
+    if mode == "partition":
+        from . import partition
+        return partition.calculate(params)
+    if mode == "phase":
+        from . import phase
+        return phase.calculate(params, trace=trace)
+    if mode == "orbit":
+        from .orbit import orbit
+        formula = params.get("formula", "")
+        result = orbit(formula, quantifier=params.get("quantifier", "exists"))
+        return dict(mode=mode, formula=formula, **result)
     x = parse_term(params.get("var", "x"))
     if not isinstance(x, Symbol):
         raise ValueError("Укажите имя переменной.")
@@ -50,8 +74,45 @@ def _family_lines(locus):
             yield f"  {case['condition']}    →    {case['phases']}"
 
 
+def _orbit_lines(data):
+    universal = data["quantifier"] == "forall"
+    yield f"{'∀' if universal else '∃'} t ≥ 0   x = t, y = √2·t   ({data['formula']})"
+    if universal:
+        yield "Ищем момент, когда условие нарушено."
+    yield "Условие на алгебраические параметры    " + data["core"]
+    witness = data["witness_projection"]
+    if witness is None:
+        yield "Объединение оставшихся конечных целей конечно."
+        yield "Ответ на вещественных параметрах    " + data["result"]
+    else:
+        for angle, chart in witness["chart"].items():
+            theta = f"{chart['scale']}·{angle}"
+            if chart["kind"] == "pole":
+                yield f"{theta} = π (mod 2π)"
+            else:
+                term = ("tan((" + theta + ")/2)" if chart["kind"] == "circle"
+                        else f"{chart['kind']}({theta})")
+                yield f"{chart['coordinate']} = {term}"
+        yield f"Бесконечная проекция на {witness['coordinate']}    {witness['condition']}"
+        yield "Множество ответов не полуалгебраично."
+        qualifier = "необходимо" if universal else "достаточно"
+        yield f"На произвольных вещественных параметрах полученное условие лишь {qualifier}."
+
+
 def demonstration(data: dict) -> str:
     """Plain-text walk through each actual frame, also usable via a pipe."""
+    mode = data.get("mode")
+    if mode == "functions":
+        from . import functions
+        return functions.demonstration(data)
+    if mode == "partition":
+        from . import partition
+        return partition.demonstration(data)
+    if mode == "phase":
+        from . import phase
+        return phase.demonstration(data)
+    if mode == "orbit":
+        return "\n".join(_orbit_lines(data))
     lines = []
     if "chain" in data:
         lines.append(f"p = {data['p']}    q = {data['q']}    ({data['left']}, {data['right']})")

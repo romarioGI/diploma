@@ -1,0 +1,139 @@
+{# Each preset submits its own complete input. No answers are stored in the form. #}
+{% set selected = params.get("mode","qe") %}
+{% if selected in ('sturm','compare') %}{% set selected = 'roots' %}{% endif %}
+{% set tabs = [('qe','Кванторы'),('roots','Корни и знаки'),('functions','Функции'),
+               ('partition','Разбиение'),('orbit','Время'),('phase','Фазы')] %}
+{% if selected not in tabs|map('first') %}{% set selected = 'qe' %}{% endif %}
+{% macro formula(tab, default) -%}
+{{ params.get('formula', default) if selected == tab else default }}
+{%- endmacro %}
+{% macro actions(title="Показать решение") %}
+<div class="actions"><button>{{ title }}</button><button class="secondary" formaction="/export">Сохранить HTML</button></div>
+{% endmacro %}
+{% macro presets(items) %}
+<div class="actions presets"><span class="muted">Запустить пример</span>
+{% for name, title, values in items %}<button class="secondary" type="submit" form="{{ name }}">{{ title }}</button>{% endfor %}
+</div>
+{% endmacro %}
+<div class="controls">
+{% for name,title in tabs %}
+<input class="toggle" type="radio" name="tab" id="{{ name }}" {{ 'checked' if selected == name else '' }}><label class="tab" for="{{ name }}">{{ title }}</label>
+{% endfor %}
+{% set example = "exists x. sum_is(x,[0],[0,r],[1,-r],a)" %}
+<form class="qe" method="post" action="/#answer">
+<div class="inline"><label class="wide">Формула первого порядка
+<input name="formula" autocomplete="off" spellcheck="false" required value="{{ formula('qe','exists x. x^2=a and x>1') }}"></label></div>
+<div class="inline"><label>Поле<select name="field"><option value="rcf">Вещественно замкнутое</option>
+<option value="real" {{ 'selected' if params.get('field')=='real' else '' }}>ℝ · тригонометрия и ряды</option>
+<option value="acf0" {{ 'selected' if params.get('field')=='acf0' else '' }}>Алгебраически замкнутое · char 0</option></select></label>
+<label>Метод для числового шага<select name="method"><option value="table">Насыщение таблицы</option>
+<option value="isolate" {{ 'selected' if params.get('method')=='isolate' else '' }}>Изоляция и проверка по Штурму</option></select></label></div>
+<p class="muted">Допустимы ∃, ∀, and, or, not, → и ↔. Умножение записывается через *. Для ACF₀ выберите первый метод и используйте только = и !=. Алгоритм НОД включится автоматически.</p>
+<details><summary>Как задать ряды в режиме «ℝ · тригонометрия и ряды»</summary>
+<p>Коэффициенты в списках записываются от свободного члена к старшим степеням. В предикатах они могут быть многочленами от параметров. Свободный член знаменателя должен быть ненулевым рациональным числом. Переменную фазы в списках использовать нельзя.</p>
+<p>Для каких пар (r, a) найдётся фаза x, при которой ряд ∑ rⁿ sin(nx) от n = 1 сходится и равен a? Введите <code>{{ example }}</code> или запустите пример.</p>
+<p><button class="secondary" type="submit" form="series-example">Разобрать пример с параметром r</button></p>
+<p>Пример с параметром · <code>exists x. fcos(x,1/2)=a</code>. Это сумма cos(nx)/2ⁿ от n = 1. Доступны также sin, cos, exp и fsin.</p>
+<p>В записи <code>taylor(x,[1],[1,-1/2])</code> списки задают числитель и знаменатель производящей функции от младшей степени. Ряд суммируется на [−1, 1], вне отрезка значение равно нулю.</p>
+<p>Для степенного ряда на всей области сходимости используйте <code>power_converges(x,[1],[1,-r])</code>. Этот пример проверяет сходимость ∑ (rx)ⁿ от n = 0. Запись <code>power_sum(x,[1],[1,-r],a)</code> дополнительно требует равенства суммы числу a. При расходимости оба предиката ложны.</p>
+<p>Для проверки сходимости суммы aₙ cos(nx) + bₙ sin(nx) с n = 0 введите два числителя и общий знаменатель. Попробуйте <code>exists x. converges(x,[0],[0,0,1],[1,0,-1]) and cos(x)=a</code>.</p>
+<p>Предикат <code>sum_is</code> дополнительно проверяет, равна ли сумма последнему аргументу. Если ряд расходится, предикат ложен при любом значении этого аргумента. Пример с четырьмя фазами сходимости и тремя значениями суммы · <code>exists x. sum_is(x,[0,1,0,-1],[0,0,2,-1],[2,-1,-2,1],a)</code>.</p>
+</details>
+{{ actions() }}
+</form>
+<form class="roots" method="post" action="/#answer">
+<div class="inline">{% for key,title,value,wide in [('p','Многочлен p','(x^2-2)*(x-1)^2',true),('q','Вес q','x-1',true),('var','Переменная','x',false),('left','Левый конец','',false),('right','Правый конец','',false)] %}
+<label class="{{ 'wide' if wide else 'narrow' }}">{{ title }}<input name="{{ key }}" value="{{ params.get(key,value) }}" spellcheck="false" {{ 'required' if value else '' }}></label>{% endfor %}</div>
+<p class="muted">Границы не входят в интервал. Оставьте поле пустым для бесконечного конца. При q = 1 ответ равен числу различных корней.</p>
+<div class="inline"><label>Метод<select name="mode"><option value="compare">Штурм и Эрмит</option>
+<option value="sturm" {{ 'selected' if params.get('mode')=='sturm' else '' }}>Штурм</option></select></label>
+<button>Посчитать</button><button class="secondary" formaction="/export">Сохранить HTML</button></div>
+</form>
+{% set game = 'forall f. exists g. vol2(f>0 and g=1)=u or vol2(f<=0 and g=1)=u' %}
+{% set function_examples = [
+    ('fn-game', 'Гарантированная площадь', dict(mode='functions', dimension='2', formula=game)),
+    ('fn-combined', 'Площадь, длина и четыре точки', dict(mode='functions', dimension='2', formula='forall g. exists h. u>0 and v>0 and ((vol2(g>=0 and h=1)=u and vol1(g>=0 and h=2)=v and dim0(g>=0 and h=3) and chi(g>=0 and h=3)=4) or (vol2(g<0 and h=1)=u and vol1(g<0 and h=2)=v and dim0(g<0 and h=3) and chi(g<0 and h=3)=4))')),
+    ('fn-square', 'Отрезки и точки', dict(mode='functions', dimension='2', formula='exists f. vol2(f=0)=1 and vol1(f>0)=24 and chi(f>0)=0 and chi(f=0)=-3 and dim0(f<0)')),
+    ('fn-chi', 'Характеристика кривой', dict(mode='functions', dimension='2', integers='n', formula='exists f. vol1(f>0)>0 and chi(f>0)=n')),
+    ('fn-even', 'Чётность характеристики', dict(mode='functions', dimension='2', integers='n', formula='exists n. 2*n=chi(f>0)')),
+    ('fn-bi', 'Биекция двух частей', dict(mode='functions', dimension='2', formula='exists f. bijection(f>0, f<=0)'))
+] %}
+<form class="functions" method="post" action="/#answer">
+<input type="hidden" name="mode" value="functions">
+<h2>Кванторы по определимым функциям</h2>
+<p>Выбирайте функции на единичном кубе [0, 1]ᵐ. Разрывы допустимы. Внутри скобок наблюдения сравниваются значения функций в одной точке.</p>
+<label>Формула с кванторами в начале<textarea name="formula" rows="2" required spellcheck="false">{{ formula('functions',game) }}</textarea></label>
+<div class="inline">
+<label class="narrow">Размерность m<input type="number" name="dimension" min="1" required value="{{ params.get('dimension','2') }}"></label>
+<label class="wide">Целые переменные через запятую<input name="integers" placeholder="Например, n,k" value="{{ params.get('integers','') }}" spellcheck="false"></label>
+</div>
+<details><summary>Как задать измерение множества</summary>
+<p><code>vol2(f&gt;0)</code> даёт площадь положительной части, когда её размерность равна двум. При другой размерности ответ равен нулю. Так же устроены <code>vol1</code> для длины и <code>vol3</code> для объёма.</p>
+<p><code>every(g^2=f)</code> требует равенства во всех точках. <code>many4(f=2)</code> означает, что значение 2 достигается хотя бы в четырёх точках. <code>dim0(f&gt;0)</code> проверяет, что множество непусто и конечно.</p>
+<p><code>chi(f&gt;0)</code> даёт аддитивную характеристику Эйлера, <code>mod2(chi(f&gt;0))=0</code> проверяет её чётность. <code>bijection(f&gt;0, f&lt;=0)</code> проверяет существование определимой биекции между двумя частями куба.</p>
+<p>При использовании chi, modN, bijection или целых переменных допустимы только линейные числовые сравнения вне наблюдений. Куб может иметь до восьми измерений. Имена целых переменных перечислите в отдельном поле. Целые характеристики и вещественные измерения сравнивайте по отдельности.</p>
+</details>
+{{ actions("Исключить кванторы") }}
+{{ presets(function_examples) }}
+</form>
+<form class="partition" method="post" action="/#answer">
+<input type="hidden" name="mode" value="partition">
+<h2>Разбиение единичного квадрата</h2>
+<p>Выделите отрезки и отдельные точки. Программа построит эти множества и покажет, сколько точек нужно удалить из остатка, чтобы разделить его на части равной площади с одинаковой характеристикой Эйлера.</p>
+<div class="inline">
+<label class="narrow">Сумма длин<input name="length" value="{{ params.get('length','24') }}" required></label>
+{% for key, title, default, low, high in [('points','Число точек','4',0,24), ('chi','χ линейной части','0',-16,16), ('parts','Число частей','3',2,8)] %}
+<label class="narrow">{{ title }}<input type="number" name="{{ key }}" min="{{ low }}" max="{{ high }}" value="{{ params.get(key,default) }}" required></label>
+{% endfor %}
+</div>
+<p class="muted">Длина от 0 до 32, допустима дробь 7/2. Число точек от 0 до 24, χ от −16 до 16, число частей от 2 до 8. При нулевой длине выберите χ = 0.</p>
+{{ actions("Построить разбиение") }}
+{% set square_examples = [
+    ('square-example', 'Дробная длина и отрицательная χ', dict(mode='partition', length='7/2', points='2', chi='-3', parts='4'))
+] %}
+{{ presets(square_examples) }}
+</form>
+{% set sum_angles = 'cos(x)+cos(y)=a' %}
+{% set time_examples = [
+    ('orbit-sum', 'Сумма косинусов', dict(mode='orbit', quantifier='exists', formula=sum_angles)),
+    ('orbit-hits', 'Значения второй координаты при cos(x) = 1', dict(mode='orbit', quantifier='exists', formula='cos(x)=1 and cos(y)=a')),
+    ('orbit-bound', 'Строгая нижняя граница', dict(mode='orbit', quantifier='forall', formula='cos(x)+cos(y)>a'))
+] %}
+<form class="orbit" method="post" action="/#answer">
+<input type="hidden" name="mode" value="orbit">
+<h2>Две частоты одного времени</h2>
+<p>Один момент t ≥ 0 задаёт оба аргумента, x = t и y = √2·t. Запишите условие без кванторов, используя x и y только в фазах. Остальные переменные служат вещественными параметрами.</p>
+<div class="inline">
+<label>Время<select name="quantifier"><option value="exists">∃ t ≥ 0</option>
+<option value="forall" {{ 'selected' if params.get('quantifier')=='forall' else '' }}>∀ t ≥ 0</option></select></label>
+<label class="wide">Условие<input name="formula" required spellcheck="false" value="{{ formula('orbit',sum_angles) }}"></label>
+</div>
+<p class="muted">Программа проверит, можно ли описать ответ конечной комбинацией полиномиальных сравнений.</p>
+{{ actions("Исключить время") }}
+{{ presets(time_examples) }}
+</form>
+{% set phase_identity = 'a*(cos(t)-cos(s))=0' %}
+{% set phase_examples = [
+    ('phase-cos', 'Совпадение косинусов', dict(mode='phase', phases='t,s', formula=phase_identity)),
+    ('phase-zero', 'Нули косинуса', dict(mode='phase', phases='t', formula='exists t. cos(t)=0')),
+    ('phase-sine', 'Связанная фаза', dict(mode='phase', phases='t,s', formula='exists t. c*(cos(t)-cos(s))=0 and sin(t)=b'))
+] %}
+<form class="phase" method="post" action="/#answer">
+<input type="hidden" name="mode" value="phase">
+<h2>Алгебраические фазы</h2>
+<p>Фазы и полевые переменные пробегают вещественные алгебраические числа. В аргументах sin и cos разрешены линейные комбинации фаз с рациональными коэффициентами и рациональным сдвигом.</p>
+<div class="inline">
+<label class="wide">Формула<input name="formula" required spellcheck="false" value="{{ formula('phase',phase_identity) }}"></label>
+<label>Фазы через запятую<input name="phases" value="{{ params.get('phases','t,s') }}" spellcheck="false"></label>
+</div>
+<p class="muted">В сравнениях с фазами используйте = и !=. Порядок доступен для полевых многочленов. В режиме «Время» область и связь аргументов другие.</p>
+{{ actions("Разобрать формулу") }}
+{{ presets(phase_examples) }}
+</form>
+{% set series_examples = [('series-example', '', dict(field='real', formula=example))] %}
+{% for name, title, values in function_examples + time_examples + phase_examples + series_examples + square_examples %}
+<form id="{{ name }}" method="post" action="/#answer">
+{% for key,value in values.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+</form>
+{% endfor %}
+</div>

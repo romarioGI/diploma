@@ -1,0 +1,44 @@
+{% set universal = data.quantifier == 'forall' %}
+{% set witness = data.witness_projection %}
+<section class="answer" id="{{ anchor|default('answer') }}">
+<p>{{ '∀' if universal else '∃' }} t ≥ 0 &nbsp; ({{ data.formula }})</p>
+<div class="tag">x = t &nbsp; · &nbsp; y = √2·t &nbsp; · &nbsp; вещественное время</div>
+{% if witness %}
+<h2>Множество ответов не полуалгебраично</h2>
+<p>Его нельзя задать конечной комбинацией полиномиальных сравнений с вещественными параметрами.</p>
+{% else %}
+<p>Ответ для всех вещественных параметров</p><code>{{ data.result }}</code>
+{% endif %}
+</section>
+<article>
+<h2>Проверка возможности элиминации</h2>
+<p>Цель на паре окружностей состоит из точек, в которых условие {{ 'нарушено' if universal else 'выполнено' }}.
+Если она содержит начальную точку или бесконечна, траектория обязательно попадает в неё.</p>
+<div class="scroll"><table class="regimes orbit-check">
+<thead><tr><th>Проверка</th><th>Результат</th></tr></thead>
+<tbody><tr><td>{{ 'Необходимое условие для ∀' if universal else 'Достаточное условие для ∃' }}</td>
+<td><code>{{ data.core }}</code></td></tr>
+<tr><td>Объединение оставшихся конечных целей</td>
+<td>{{ 'Бесконечно' if witness else 'Конечно' }}</td></tr>
+</tbody></table></div>
+{% if witness %}
+<p>При алгебраических значениях всех параметров ответ в точности равен <code>{{ data.core }}</code>.
+При произвольных вещественных значениях это условие {{ 'необходимо, но недостаточно' if universal else 'достаточно, но не необходимо' }}.</p>
+<h3>Бесконечная проекция на {{ witness.coordinate }}</h3>
+<p>После исключения параметров из описания оставшихся целей получаем для одной из координат условие</p>
+<p class="reduced"><code>{{ witness.condition }}</code></p>
+<div class="scroll"><table class="regimes">
+<thead><tr><th>Угол</th><th>Координата на выбранной карте</th></tr></thead>
+<tbody>{% for name, chart in witness.chart.items() %}
+{% set theta = name if chart.scale == '1' else chart.scale ~ '·' ~ name %}
+<tr><td>{{ theta }}</td><td><code>
+{% if chart.kind == 'pole' %}{{ theta }} ≡ π (mod 2π)
+{% elif chart.kind == 'circle' %}{{ chart.coordinate }} = tan(({{ theta }})/2)
+{% else %}{{ chart.coordinate }} = {{ chart.kind }}({{ theta }})
+{% endif %}</code></td></tr>
+{% endfor %}</tbody></table></div>
+<p class="note">У этой проекции есть интервал. Даже если для каждого отдельного набора параметров цель конечна, её точки могут перемещаться с параметрами.</p>
+{% else %}
+<p>В оставшихся конечных целях есть только точки с алгебраическими координатами. Траектория проходит через такую точку лишь при t = 0, а этот момент уже проверен. Новых {{ 'контрпримеров' if universal else 'решений' }} нет.</p>
+{% endif %}
+</article>

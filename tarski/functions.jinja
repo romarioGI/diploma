@@ -1,0 +1,54 @@
+<section id="{{ anchor|default('answer') }}" class="answer">
+  <div class="tag">Определимые функции на [0, 1]<sup>{{ data.dimension }}</sup></div>
+  <p>{{ data.formula }}</p>
+  <code>{{ data.result }}</code>
+  {% if data.integers %}<p>Целые переменные · {{ data.integers|join(', ') }}</p>{% endif %}
+</section>
+{% for step in data.steps %}
+<article>
+  <div class="tag">Шаг {{ loop.index }} / {{ loop.length }} · {{ step.sort }}</div>
+  <h2>Исключаем {{ '∃' if step.quantifier == 'exists' else '∀' }}{{ step.variable }}</h2>
+  {% if step.get("shortcut") %}<p>{{ step.shortcut }}</p>{% endif %}
+  {% if step.get('events') %}
+  <p>Порядок событий в каждом наборе</p>
+  <ol>{% for event in step.events %}<li><code>{{ event }}</code></li>{% endfor %}</ol>
+  <div class="scroll"><table class="regimes">
+    <thead><tr><th>Условие на точку</th><th>Допустимые наборы истинности</th></tr></thead>
+    <tbody>{% for row in step.regions %}
+    <tr><td>{{ 'Весь куб' if row.condition=='true' else row.condition }}</td>
+      <td>{% for bits in row.options %}<code>{% for bit in bits %}<span class="{{ 'pos' if bit == '1' else 'miss' }}">{{ bit }}</span>{% endfor %}</code>{{ ', ' if not loop.last else '' }}{% endfor %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="note">Единица означает, что событие выполняется в выбранной точке. Каждый набор задаёт одну часть разбиения. Пустые части разрешены.</p>
+  {% endif %}
+  {% if step.get('profiles') %}
+  <p>Для {{ step.profiles }} частей вводятся меры и характеристики Эйлера.
+    В каждой области складываются все характеристики и только меры её наибольшей размерности.</p>
+  {% endif %}
+  {% if step.get('witness') %}
+  <h3>{{ 'Пример допустимого разбиения' if step.quantifier == 'exists' else 'Контрпример к всеобщности' }}</h3>
+  <div class="scroll"><table class="profile">
+    <thead><tr><th>Набор</th><th>Размерность</th><th>Мера или число точек</th><th>χ</th></tr></thead>
+    <tbody>{% for row in step.witness %}
+    <tr><td>{{ row.bits }}</td><td>{{ '∅' if row.dimension == -1 else row.dimension }}</td>
+      <td>{{ row.measure }}</td><td>{{ row.chi }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="note">Числовые данные получены решателем. Существование определимых частей с такими данными гарантирует лемма о разбиении.</p>
+  {% endif %}
+  {% if step.get('cases') %}<p class="note">Рассмотрено вариантов распределения — {{ step.cases }}.</p>{% endif %}
+  <p class="reduced">После исключения <code>{{ step.variable }}</code></p>
+  {% if step.result|length > 450 %}
+  <details><summary>Показать формулу · {{ step.result|length }} знаков</summary>
+    <p><code>{{ step.result }}</code></p>
+  </details>
+  {% else %}
+  <p><code>{{ step.result }}</code></p>
+  {% endif %}
+</article>
+{% endfor %}
+{% if data.euler %}
+<section><h2>Как читать результат</h2>
+<p>χ конечного множества равна числу его точек. Для бесконечного она может быть отрицательной.
+Запись <code>mod2(chi(…))</code> означает остаток от деления характеристики на два.
+Внешние линейные условия обрабатываются в Z3. Целые переменные отделены от переменных для мер.</p></section>
+{% endif %}

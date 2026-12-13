@@ -1,0 +1,113 @@
+{% macro xy(p) -%}({{ p.x }}, {{ p.y }}){%- endmacro %}
+{% macro plot(divided) %}
+<svg viewBox="-25 -32 398 418" width="398" style="display:block;max-width:100%;margin:auto" role="img"
+     aria-label="{{ 'Полосы равной площади с отмеченными удалениями и переносами' if divided else 'Замкнутый квадрат с полуоткрытыми отрезками и отдельными точками' }}">
+<rect width="352" height="352" fill="#e5f1fc"/>
+{% if divided %}
+<g font-size="16" text-anchor="middle" fill="#244f70">
+{% for s in data.strips %}
+{% set w = 352 / data.parts %}
+{% set x = loop.index0*w %}
+{% if loop.index is even %}<rect x="{{ x }}" y="0" width="{{ w }}" height="352" fill="#e2f5ee"/>{% endif %}
+{% if not loop.first %}<line x1="{{ x }}" x2="{{ x }}" y2="352" stroke="#51677a" stroke-dasharray="5 3"/>
+<text x="{{ x }}" y="376" font-size="14">{{ s.left }}</text>{% endif %}
+<text x="{{ x+w/2 }}" y="-11" font-weight="bold">{{ s.index }}</text>
+{% endfor %}
+</g>
+{% endif %}
+<rect width="352" height="352" fill="none" stroke="#244f70" stroke-width="1.5"/>
+<g fill="#244f70" font-size="15" text-anchor="middle">
+<text x="-14" y="6">1</text><text x="-14" y="357">0</text>
+<text x="0" y="376">0</text><text x="352" y="376">1</text>
+</g>
+<g stroke="#096555" stroke-width="1.7" fill="#096555" opacity="{{ '0.32' if divided else '1' }}">
+{% for seg in data.segments %}
+<g><title>x = {{ seg.x }}, 0 ≤ y &lt; {{ seg.y }}</title>
+<line x1="{{ seg.px }}" y1="352" x2="{{ seg.px }}" y2="{{ seg.py }}"/>
+<circle cx="{{ seg.px }}" cy="352" r="2"/><circle cx="{{ seg.px }}" cy="{{ seg.py }}" r="2.35" fill="white"/></g>
+{% endfor %}
+{% for p in data.holes %}<circle cx="{{ p.px }}" cy="{{ p.py }}" r="3.3" fill="white"><title>Из B в A · {{ xy(p) }}</title></circle>{% endfor %}
+{% for p in data.added %}<circle cx="{{ p.px }}" cy="{{ p.py }}" r="3"><title>Из A в B · {{ xy(p) }}</title></circle>{% endfor %}
+</g>
+{% for p in data.isolated %}
+<path d="M0 -5L4 0L0 5L-4 0Z" transform="translate({{ p.px }} {{ p.py }})" fill="#aa3b19" opacity="{{ '0.4' if divided else '1' }}"><title>C · {{ xy(p) }}</title></path>
+{% endfor %}
+{% if divided %}
+{% for p in data.removed %}
+<path d="M-4 -4L4 4M-4 4L4 -4" transform="translate({{ p.px }} {{ p.py }})" stroke="#a9301a" stroke-width="2.8"><title>Удаляем {{ xy(p) }}</title></path>
+{% endfor %}
+{% for p in data.transfers %}
+<rect x="{{ p.px-4 }}" y="{{ p.py-4 }}" width="8" height="8" fill="#5741b8" rx="1"><title>{{ xy(p) }} · {{ p.source }} → {{ p.to }}</title></rect>
+{% endfor %}
+{% endif %}
+</svg>
+{% endmacro %}
+
+<section class="answer" id="{{ anchor|default('answer') }}">
+<div class="tag">Разбиение единичного квадрата</div>
+<code>{{ data.result }}</code>
+<p>Делим остаток A на части равной площади, между которыми существуют определимые биекции.</p>
+</section>
+<article>
+<div class="tag">Шаг 1 · размерность и мера</div>
+<h2>Выделяем B и C, оставляем A</h2>
+<div class="locus">
+<div style="min-width:0">{{ plot(false) }}</div>
+<div style="min-width:0">
+<p><b style="color:#244f70">A · фон</b> сохраняет всю площадь. У отрезков и точек площадь равна нулю.</p>
+{% if data.segments %}
+<p><b class="pos">B · зелёным</b> показаны полуоткрытые отрезки суммарной длины {{ data.length }}.
+Число отрезков — {{ data.segments|length }}. Нижний конец включён, верхний исключён. Каждый исходный отрезок имеет χ = 0.</p>
+{% if data.holes %}<p>Возвращаем в A часть точек с отрезков. Число таких точек — {{ data.holes|length }}. Белые кружки внутри отрезков показывают эти точки.</p>
+{% elif data.added %}<p>Добавляем к B точки из A. Их число — {{ data.added|length }}. Они показаны сплошными зелёными кружками.</p>{% endif %}
+{% else %}<p><b class="pos">B пусто.</b> Длина и характеристика Эйлера равны нулю.</p>{% endif %}
+{% if data.points %}<p><b class="neg">C · ромбы</b> обозначают отдельные точки вне B. Их число — {{ data.points }}.</p>
+{% else %}<p><b>C пусто.</b> Отдельных точек вне B не выделяем.</p>{% endif %}
+<div class="scroll"><table><thead><tr><th>Часть</th><th>Размерность</th><th>Мера</th><th>χ</th></tr></thead>
+<tbody><tr><td>A</td><td>2</td><td>1</td><td>{{ data.remainder_chi }}</td></tr>
+<tr><td>B</td><td>{{ 1 if data.segments else '−1' }}</td><td>{{ data.length if data.segments else '—' }}</td><td>{{ data.chi }}</td></tr>
+<tr><td>C</td><td>{{ 0 if data.points else '−1' }}</td><td>{{ data.points if data.points else '—' }}</td><td>{{ data.points }}</td></tr>
+<tr class="new"><td>Квадрат</td><td>2</td><td>1</td><td>1</td></tr></tbody></table></div>
+<p>В каждой строке мера указана в размерности множества. Для квадрата учитываем только площадь. Для χ складываем вклады всех трёх частей.</p>
+<p class="reduced"><code>χ(A) = 1 − ({{ data.chi }}) − {{ data.points }} = {{ data.remainder_chi }}</code></p>
+</div></div>
+<details><summary>Точные координаты B и C</summary>
+<p class="note">На рисунке близкие точки могут совпасть. В вычислениях используются точные дроби.</p>
+{% if data.segments %}
+<p>Координата x на каждом отрезке фиксирована. Высота h задаёт условие 0 ≤ y &lt; h.</p>
+<div class="scroll"><table><thead><tr><th>Отрезок</th><th>x</th><th>h</th></tr></thead><tbody>
+{% for p in data.segments %}<tr><td>{{ loop.index }}</td><td>{{ p.x }}</td><td>{{ p.y }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% for name,group in [('Из B в A',data.holes),('Из A в B',data.added),('Точки C',data.isolated)] %}
+{% if group %}<p>{{ name }} · {% for p in group %}<code>{{ xy(p) }}</code>{{ ', ' if not loop.last else '.' }}{% endfor %}</p>{% endif %}
+{% endfor %}
+{% if not data.segments and not data.points %}<p>B и C пусты.</p>{% endif %}
+</details></article>
+<article>
+<div class="tag">Шаг 2 · характеристика Эйлера</div>
+<h2>Уравниваем характеристики частей</h2>
+<div class="locus">
+<div style="min-width:0">{{ plot(true) }}</div>
+<div style="min-width:0">
+<p>Если удалить r точек, то χ(A) − r должно делиться на {{ data.parts }}. Наименьшее подходящее r даёт остаток от деления.</p>
+<p class="reduced"><code>{{ data.remainder_chi }} = {{ data.parts }} × ({{ data.target_chi }}) + {{ data.removed_count }}</code></p>
+{% if data.removed %}<p><b class="neg">Крестики</b> отмечают удалённые точки A{% for p in data.removed %} <code>{{ xy(p) }}</code>{{ ', ' if not loop.last else '.' }}{% endfor %}</p>
+{% else %}<p>Остаток нулевой, удалять точки не нужно.</p>{% endif %}
+<p>Разбиваем квадрат на вертикальные полосы ширины {{ data.area }}. Левая граница входит в полосу, правая входит только в последнюю. До исключения B и C у полузамкнутой полосы χ = 0, у замкнутой χ = 1.</p>
+{% if data.transfers %}
+<p><b class="zero">Фиолетовые квадраты</b> отмечают точки, которые передаём другой части. Перенос меняет принадлежность точки, сохраняя её координаты.</p>
+<p>Один перенос уменьшает χ исходной части на 1 и увеличивает χ принимающей части на 1. Площадь сохраняется.</p>
+{% else %}<p>Характеристики уже равны, переносов нет.</p>{% endif %}
+</div></div>
+<div class="scroll"><table>
+<thead><tr><th>Часть</th><th>χ до удаления</th><th>Удалено</th><th>Отдано</th><th>Получено</th><th>χ в итоге</th><th>Площадь</th></tr></thead>
+<tbody>{% for s in data.strips %}
+<tr><td>{{ s.index }}</td><td>{{ s.before }}</td><td>{{ s.deleted }}</td><td>{{ s.outgoing }}</td><td>{{ s.incoming }}</td><td class="hit">{{ s.final }}</td><td>{{ data.area }}</td></tr>
+{% endfor %}</tbody></table></div>
+{% if data.transfers %}
+<details {{ 'open' if data.transfers|length<=3 else '' }}><summary>Переносы между частями · {{ data.transfers|length }}</summary>
+{% for p in data.transfers %}<p>Из части {{ p.source }} в часть {{ p.to }} · <code>{{ xy(p) }}</code></p>{% endfor %}</details>
+{% endif %}
+<p>Во всех частях размерность равна 2 и χ = {{ data.target_chi }}. По классификации определимых множеств между любыми двумя частями существует определимая биекция. Сохранение площади каждого подмножества при этой биекции не требуется.</p>
+</article>

@@ -1,0 +1,55 @@
+<section class="answer" id="{{ anchor|default('answer') }}">
+<p>{{ data.formula }}</p>
+<div class="tag">Алгебраические фазы · {{ data.phases|join(', ') }}</div>
+<code>{{ data.result }}</code>
+</section>
+{% for atom in data.atoms %}
+<article>
+<div class="tag">Сравнение {{ loop.index }} / {{ loop.length }}</div>
+<h2><code>{{ atom.input }}</code></h2>
+{% if atom.terms %}
+<p>Разложим левую часть в сумму c · exp(iM). Пока объединяем только тождественно равные показатели.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">№</th><th scope="col">Форма M</th><th scope="col">Re c</th><th scope="col">Im c</th></tr></thead>
+<tbody>{% for term in atom.terms %}
+<tr><td>{{ loop.index }}</td>{% for value in term %}<td>{{ value }}</td>{% endfor %}</tr>
+{% endfor %}</tbody></table></div>
+<p>По теореме Линдемана — Вейерштрасса сумма равна нулю, когда в каждой группе совпавших показателей коэффициенты в сумме дают нуль. Проверено разбиений — <b>{{ atom.partitions }}</b>.</p>
+{% if atom.cases %}
+<div class="scroll"><table class="regimes">
+<thead><tr><th scope="col">Группы номеров</th><th scope="col">Условие обращения суммы в нуль</th></tr></thead>
+<tbody>{% for case in atom.cases %}
+<tr><td>{% for block in case.blocks %}{{ '{' }}{{ block|join(', ') }}{{ '}' }}{{ ' · ' if not loop.last else '' }}{% endfor %}</td><td>{{ case.condition }}</td></tr>
+{% endfor %}</tbody></table></div>
+<p class="note">Внутри группы формы равны. Между группами совпадения тоже разрешены. Строки соединяются через «или». Для знака ≠ полученное условие отрицается.</p>
+{% else %}
+<p>Ни одно разбиение не даёт нулевой суммы.</p>
+{% endif %}
+{% else %}
+<p>После объединения слагаемых все коэффициенты равны нулю.</p>
+{% endif %}
+<p>Условие на этом шаге &nbsp; <code>{{ atom.result }}</code></p>
+</article>
+{% endfor %}
+{% if data.translated is not none %}
+<article><h2>После разделения равенств</h2>
+<p class="reduced"><code>{{ data.translated }}</code></p>
+{% for step in data.steps %}
+<h3>{{ '∃' if step.kind=='exists' else '∀' }}{{ step.variable }} · {{ 'фаза' if step.phase else 'число' }}</h3>
+<p><code>{{ step.body }}</code></p>
+{% if step.phase %}
+{% if step.forced %}
+<p>Достаточно одной подстановки <code>{{ step.variable }} = {{ step.roots[0] }}</code>.
+При остальных значениях {{ 'одно из обязательных равенств ложно' if step.kind=='exists' else 'дизъюнкция уже истинна' }}.</p>
+{% elif step.roots %}
+<p>Проверяем значения <code>{{ step.roots|join(', ') }}</code> и один общий случай вне этого конечного списка. Там ни одно равенство с переменной {{ step.variable }} не выполняется.</p>
+{% else %}
+<p>Формула больше не зависит от фазы {{ step.variable }}.</p>
+{% endif %}
+{% else %}
+<p>При фиксированной истинности фазовых равенств исключаем число в вещественно замкнутом поле алгебраических чисел.</p>
+{% endif %}
+<p>Итог шага &nbsp; <code>{{ step.result }}</code></p>
+{% endfor %}
+</article>
+{% endif %}

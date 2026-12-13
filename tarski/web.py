@@ -22,8 +22,8 @@ TEMPLATE = Environment(
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
-def html(result=None, *, live=False, params=None, error=None):
-    return TEMPLATE.render(data=result, live=live, params=params or {}, error=error)
+def html(result=None, *, live=False, params=None, error=None, gallery=None):
+    return TEMPLATE.render(data=result, live=live, params=params or {}, error=error, gallery=gallery)
 
 
 def _calculate(params):

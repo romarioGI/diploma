@@ -13,7 +13,7 @@ import sympy as sp
 from .algebra import LimitExceeded, SIGNS
 from .engine import (Elimination, _linear_intervals, combine, condition,
                      negate, polynomials, project_witness, substitute)
-from .syntax import Atom, Formula, Logic, Quantifier, parse_with_symbols, render
+from .syntax import Atom, Formula, Logic, Quantifier, parse_term, parse_with_symbols, render
 
 
 def _symbols(body):
@@ -31,7 +31,7 @@ def _check_matrix(body):
 @dataclass(frozen=True)
 class Observation:
     event: Formula
-    index: int  # positive = volume dimension, negative = cardinality threshold
+    index: int  # positive = volume dimension, 0 = Euler characteristic, negative = count test
 
 
 @dataclass
@@ -42,11 +42,12 @@ class Split:
     unknowns: list
 
 
-_CALL = re.compile(r"\b(vol[0-9]+|many[0-9]+|every)\s*\(")
+_CALL = re.compile(r"\b(vol[0-9]+|many[0-9]+|dim[0-9]+|every|chi|bijection)\s*\(")
+_MOD = re.compile(r"\b(mod[0-9]+)\s*\(")
 
 
 class _Problem:
-    def __init__(self, formula, dimension, demo):
+    def __init__(self, formula, dimension, trace, integers):
         self.m = dimension
         self.rcf = Elimination(False, "isolate")
         self.tags = {}
@@ -57,17 +58,29 @@ class _Problem:
         self.functions = set()
         self.regions = {}
         self.steps = 0
-        self.demo = demo
+        self.trace = trace
+        self.frames = []
+        self.integers = integers
+        self.extended = bool(integers or _MOD.search(formula) or
+                             re.search(r"\b(?:chi|bijection)\s*\(", formula))
+        self.reading = False
+        self.moduli = {}
+        self.current = {}
 
     def fresh(self):
         self.next_id += 1
         return sp.Symbol(self.prefix + str(self.next_id))
 
     def observe(self, event, index):
-        if event is False:
-            return sp.S.Zero
-        if event is True:
-            return sp.S.One if index < 0 or index == self.m else sp.S.Zero
+        if index == 0:
+            self.extended = True
+        # Keep a type tag for constant observations until the extended
+        # grammar has checked that chi and volume never share an atom.
+        if not (self.reading and self.extended and index >= 0):
+            if event is False:
+                return sp.S.Zero
+            if event is True:
+                return sp.S.One if index <= 0 or index == self.m else sp.S.Zero
         obs = Observation(event, index)
         if obs not in self.tags:
             self.tags[obs] = self.fresh()
@@ -78,45 +91,93 @@ class _Problem:
             return True
         return condition(self.observe(event, -n), SIGNS[">"])
 
-    def read(self, text):
+    def _event(self, text):
+        event, names = parse_with_symbols(text)
+        _check_matrix(event)
+        self.functions.update(names)
+        return self.rcf.eliminate(event)
+
+    def _dimension(self, event, d):
+        if not 0 <= d <= self.m:
+            raise ValueError("Размерность события должна лежать между 0 и m.")
+        if d:
+            return condition(self.observe(event, d), SIGNS[">"])
+        if self.m > 256:
+            raise LimitExceeded("Слишком много размерностей для перебора.")
+        return combine("and", [self.count(event, 1)] +
+                       [negate(self._dimension(event, j)) for j in range(1, self.m+1)])
+
+    def _observation(self, name, args):
+        if name == "bijection":
+            if args.count(",") != 1 or self.m > 8:
+                raise ValueError("Нужны два события через запятую, размерность куба до 8.")
+            a, b = map(self._event, args.split(","))
+            # Equating the positive dimension flags also covers finite sets,
+            # including the empty set, where chi is exactly the cardinality.
+            tests = [f"({self.observe(a, 0)} = {self.observe(b, 0)})"]
+            for j in range(1, self.m+1):
+                tests.append(f"({self.observe(a, j)} > 0 <-> {self.observe(b, j)} > 0)")
+            return " and ".join(tests)
+        event = self._event(args)
+        if name == "every":
+            return render(negate(self.count(negate(event), 1)))
+        if name == "chi":
+            return str(self.observe(event, 0))
+        if name.startswith("many"):
+            n = int(name[4:])
+            if n < 1:
+                raise ValueError("Для manyN требуется N ≥ 1.")
+            return render(self.count(event, n))
+        j = int(name[3:])
+        if name.startswith("dim"):
+            return render(self._dimension(event, j))
+        if not 1 <= j <= self.m:
+            raise ValueError("Индекс объёма должен лежать от 1 до размерности куба.")
+        return str(self.observe(event, j))
+
+    @staticmethod
+    def _calls(text, pattern, replace):
         chunks, start = [], 0
-        while match := _CALL.search(text, start):
+        while match := pattern.search(text, start):
             chunks.append(text[start:match.start()])
             depth, end = 1, match.end()
             while depth and end < len(text):
                 depth += (text[end] == "(") - (text[end] == ")")
                 end += 1
             if depth:
-                raise ValueError("Не закрыта скобка поточечного условия.")
-            event, names = parse_with_symbols(text[match.end():end-1])
-            _check_matrix(event)
-            self.functions.update(names)
-            event = self.rcf.eliminate(event)
-            name = match[1]
-            if name == "every":
-                term = render(negate(self.count(negate(event), 1)))
-            elif name.startswith("many"):
-                n = int(name[4:])
-                if n < 1:
-                    raise ValueError("Для manyN требуется N ≥ 1.")
-                term = render(self.count(event, n))
-            else:
-                j = int(name[3:])
-                if not 1 <= j <= self.m:
-                    raise ValueError("Индекс объёма должен лежать от 1 до размерности куба.")
-                term = str(self.observe(event, j))
-            chunks.append("(" + term + ")")
+                raise ValueError("Не закрыта скобка наблюдения.")
+            chunks.append("(" + replace(match[1], text[match.end():end-1]) + ")")
             start = end
-        body, scalars = parse_with_symbols("".join(chunks) + text[start:])
+        return "".join(chunks) + text[start:]
+
+    def _mod(self, name, arg):
+        k = int(name[3:])
+        if k < 2:
+            raise ValueError("Для modN требуется N ≥ 2.")
+        self.extended = True
+        tag = self.fresh()
+        self.moduli[tag] = (k, parse_term(self._calls(arg, _MOD, self._mod)))
+        return str(tag)
+
+    def read(self, text):
+        self.reading = True
+        text = self._calls(text, _CALL, self._observation)
+        text = self._calls(text, _MOD, self._mod)
+        self.reading = False
+        body, scalars = parse_with_symbols(text)
         prefix = []
         while isinstance(body, Quantifier):
             prefix.append((body.kind, body.variable))
             body = body.body
         _check_matrix(body)
-        if self.functions & scalars:
+        if self.functions & (scalars | self.integers):
             raise ValueError("Переменная не может одновременно быть функцией и числом.")
         if len(set(v for _, v in prefix)) != len(prefix):
             raise ValueError("Используйте разные имена связанных переменных.")
+        if self.extended:
+            if self.m > 8:
+                raise LimitExceeded("Режим с целыми числами допускает размерность до 8.")
+            return prefix, body
         return prefix, self.rcf.eliminate(body)
 
     def simplify_event(self, event):
@@ -153,6 +214,13 @@ class _Problem:
             regions = refined
             if len(regions) > 256:
                 raise LimitExceeded("Слишком много типов допустимых значений функции.")
+        if self.trace:
+            self.current["events"] = [render(e) for e in events]
+            self.current["regions"] = [
+                {"condition": render(region), "options": [
+                    "".join("1" if b else "0" for b in bits) for bits in opts]}
+                for region, opts in regions
+            ]
         return regions
 
     def splits(self, region, options, levels, cap):
@@ -223,6 +291,8 @@ class _Problem:
                 # Definable selection realizes the largest possible event,
                 # or the smallest one when a cardinality bound is negated.
                 largest = body.op == ">"
+                self.current["shortcut"] = ("Для порога достаточно наибольшего возможного события."
+                                            if largest else "Для верхней границы достаточно наименьшего события.")
                 event = self.rcf.project("exists" if largest else "forall", x, obs.event)
                 test = self.count(self.simplify_event(event), -obs.index)
                 return test if largest else negate(test)
@@ -237,14 +307,6 @@ class _Problem:
         if levels and levels.stop - levels.start > 256:
             raise LimitExceeded("Слишком много размерностей для перебора.")
         regions = self.partition(x, events)
-        if self.demo:
-            print("  Поточечные события по порядку")
-            for i, event in enumerate(events, 1):
-                print(f"    {i}. {render(event)}")
-            print("  Условие на точку | Допустимые наборы истинности")
-            for region, opts in regions:
-                words = ["".join("1" if b else "0" for b in bits) for bits in opts]
-                print(f"    {render(region)} | {', '.join(words)}")
         cases = []
         size = 1
         for region, opts in regions:
@@ -312,43 +374,102 @@ class _Problem:
         return re.sub(r"\b(" + self.prefix + r"\d+)\b( (?:>|<=|!=|=) 0\b)?", replace, result)
 
 
-def eliminate(formula: str, *, dimension: int = 1, demo: bool = False) -> str:
-    """Eliminate a prenex prefix over functions on [0,1]^dimension and reals."""
+def _integers(value):
+    if not isinstance(value, str):
+        raise ValueError("Ожидается список имён целых переменных через запятую.")
+    if not value.strip():
+        return set()
+    names = [name.strip() for name in value.split(",")]
+    if any(not name.isidentifier() or not name[0].isalpha()
+           or parse_term(name) != sp.Symbol(name) for name in names):
+        raise ValueError("Укажите имена целых переменных через запятую.")
+    return set(map(sp.Symbol, names))
+
+
+def _solve(formula, dimension, integers, trace):
     if type(dimension) is not int or dimension < 1:
         raise ValueError("Размерность должна быть положительным целым числом.")
     if not isinstance(formula, str):
         raise ValueError("Ожидалась формула.")
-    problem = _Problem(formula, dimension, demo)
+    names = _integers(integers)
+    problem = _Problem(formula + " " + integers, dimension, trace, names)
     prefix, body = problem.read(formula)
-    for kind, x in reversed(prefix):
-        start = problem.steps
-        if demo:
-            sort = "функция" if x in problem.functions else "число"
-            print(f"Исключаем {kind} {x} ({sort})")
-        if x in problem.functions:
-            body = (problem.exists(x, body) if kind == "exists"
-                    else negate(problem.exists(x, negate(body))))
-        else:
-            body = problem.rcf.project(kind, x, body)
-        if demo:
-            if problem.steps > start:
-                print(f"  Рассмотрено разбиений — {problem.steps - start}")
-            intermediate = problem.show(_linear_intervals(body))
-            if len(intermediate) <= 480:
-                print("  После шага —", intermediate)
+    if problem.extended:
+        from .euler import solve
+        result = solve(problem, prefix, body)
+    else:
+        for kind, x in reversed(prefix):
+            start = problem.steps
+            problem.current = {"quantifier": kind, "variable": str(x),
+                               "sort": "функция" if x in problem.functions else "вещественное число"}
+            if x in problem.functions:
+                body = (problem.exists(x, body) if kind == "exists"
+                        else negate(problem.exists(x, negate(body))))
             else:
-                print("  Различных многочленов после шага —", len(set(polynomials(body))))
-    return problem.show(_linear_intervals(body))
+                body = problem.rcf.project(kind, x, body)
+            if trace:
+                problem.current["cases"] = problem.steps - start
+                intermediate = problem.show(_linear_intervals(body))
+                problem.current["result"] = (intermediate if len(intermediate) <= 20_000 else
+                    f"Различных многочленов после шага — {len(set(polynomials(body)))}")
+                problem.frames.append(problem.current)
+        result = problem.show(_linear_intervals(body))
+    return dict(mode="functions", formula=formula, result=result, dimension=dimension,
+                steps=problem.frames, euler=problem.extended, integers=sorted(map(str, names)))
+
+
+def calculate(params, *, trace=True):
+    if params.keys() - {"mode", "formula", "dimension", "integers"}:
+        raise ValueError("Неизвестный параметр кольца функций.")
+    dim = params.get("dimension", "1")
+    if not re.fullmatch(r"[0-9]+", dim):
+        raise ValueError("Размерность должна быть положительным целым числом.")
+    return _solve(params.get("formula", ""), int(dim), params.get("integers", ""), trace)
+
+
+def demonstration(data):
+    lines = [data["formula"], f"Куб [0,1] в размерности {data['dimension']}"]
+    for step in data["steps"]:
+        lines.append("Исключаем {quantifier} {variable} ({sort})".format(**step))
+        if step.get("events"):
+            lines.append("  Поточечные события по порядку")
+            lines.extend(f"    {i}. {e}" for i, e in enumerate(step["events"], 1))
+            lines.append("  Условие на точку | Допустимые наборы истинности")
+            for row in step["regions"]:
+                lines.append(f"    {row['condition']} | {', '.join(row['options'])}")
+        if step.get("cases"):
+            lines.append(f"  Рассмотрено разбиений — {step['cases']}")
+        if step.get("profiles"):
+            lines.append(f"  Частей с неизвестными мерами и характеристикой — {step['profiles']}")
+        if step.get("witness"):
+            lines.append("  " + ("Пример" if step["quantifier"] == "exists" else "Контрпример"))
+            lines.append("  Набор | Размерность | Мера или число точек | χ")
+            for row in step["witness"]:
+                lines.append("  {bits} | {dimension} | {measure} | {chi}".format(**row))
+        if step.get("shortcut"):
+            lines.append("  " + step["shortcut"])
+        lines.append("  После шага — " + step["result"])
+    return "\n".join([*lines, "Ответ    " + data["result"]])
+
+
+def eliminate(formula: str, *, dimension: int = 1, demo: bool = False, integers: str = "") -> str:
+    """Eliminate a prenex prefix over functions, real and optionally integer scalars."""
+    data = _solve(formula, dimension, integers, demo)
+    if demo:
+        print(demonstration(data))
+    return data["result"]
 
 
 def main():
     parser = argparse.ArgumentParser(description="Кванторы по определимым функциям на кубе.")
     parser.add_argument("formula")
     parser.add_argument("--dimension", type=int, default=1)
+    parser.add_argument("--integers", default="", help="имена целых переменных через запятую")
     parser.add_argument("--demo", action="store_true", help="показать таблицы и шаги элиминации")
     args = parser.parse_args()
     try:
-        print(eliminate(args.formula, dimension=args.dimension, demo=args.demo))
+        data = _solve(args.formula, args.dimension, args.integers, args.demo)
+        print(demonstration(data) if args.demo else data["result"])
     except (ValueError, ArithmeticError, RecursionError) as error:
         parser.error(str(error))
 
