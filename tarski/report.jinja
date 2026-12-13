@@ -7,7 +7,7 @@
 'functions':'Кванторы по функциям', 'partition':'Разбиение квадрата',
 'orbit':'Две частоты одного времени', 'phase':'Алгебраические фазы'
 }.get(mode, 'Корни и знаки' if data and 'chain' in data else 'Таблицы знаков') %}
-{% if gallery %}{% set title = 'От знаков многочленов к разбиению квадрата' %}{% endif %}
+{% if gallery %}{% set title = 'От таблиц знаков к кванторам по операторам' %}{% endif %}
 <title>{{ title }} · Алгоритм Тарского</title>
 <style>
 :root{color-scheme:light;--ink:#172e42;--soft:#51677a;--line:#d6e0e5;--sea:#096555;--mint:#e2f5ee}
@@ -122,7 +122,7 @@ header{gap:0;margin-bottom:.75rem}.controls{display:grid;grid-template-columns:r
 <section id="topics">
 <div class="tag">Р. А. Гибадулин · 2026</div>
 <h2>Алгоритм Тарского и его обобщения</h2>
-<p>Примеры рассчитаны программой на Python. Переходите по ссылкам, листайте кадры таблиц и раскрывайте подробности. Для новых входных данных запустите <code>python -m tarski --serve</code>.</p>
+<p>Примеры рассчитаны программой на Python. Переходите по ссылкам, листайте кадры таблиц и раскрывайте подробности. Для своих формул запустите <code>python -m tarski --serve</code>. Примеры с операторами доступны через <code>python -m examples.operators</code> и <code>python -m examples.responses --help</code>.</p>
 <ol>{% for item in gallery %}<li><a href="#ex{{ loop.index }}">{{ item.title }}</a></li>{% endfor %}</ol>
 </section>
 {% endif %}
@@ -141,6 +141,80 @@ header{gap:0;margin-bottom:.75rem}.controls{display:grid;grid-template-columns:r
 {% elif mode == 'partition' %}{% include 'partition.jinja' %}
 {% elif mode == 'orbit' %}{% include 'orbit.jinja' %}
 {% elif mode == 'phase' %}{% include 'phase.jinja' %}
+{% elif mode == 'probes' %}
+{% set d = data.dimension %}
+<article>
+<h2>Первые пробы</h2>
+<p>Известно, что h(t) имеет вид p(t) или t<sup>{{ 2*d }}</sup> + t<sup>{{ d }}</sup>q(t).
+У многочленов p и q степени меньше {{ d }}. Одни и те же ответы позволяют восстановить
+по одному кандидату из каждого семейства.</p>
+<div class="scroll"><table class="profile">
+<thead><tr><th>t</th><th>Ответ h(t)</th><th>(h(t) − t<sup>{{ 2*d }}</sup>) / t<sup>{{ d }}</sup></th></tr></thead>
+<tbody>{% for t, y, z in data.samples %}
+<tr><td>{{ t }}</td><td>{{ y }}</td><td>{{ z }}</td></tr>
+{% endfor %}</tbody></table></div>
+<p>Интерполируя второй и третий столбцы, получаем
+<code>p(t) = {{ data.p }}</code> и <code>q(t) = {{ data.q }}</code>.</p>
+<h3>Как выбрать следующий аргумент</h3>
+<p>Сравним прогнозы <code>h₀(t) = {{ data.p }}</code> и <code>h₁(t) = {{ data.h }}</code>.
+Запросим значение h только в первой точке, где прогнозы расходятся.</p>
+<div class="scroll"><table class="profile">
+<thead><tr><th>t</th><th>h₀(t)</th><th>h₁(t)</th><th>Запрос к h</th></tr></thead>
+<tbody>{% for t, a, b in data.comparisons %}
+<tr><td>{{ t }}</td><td>{{ a }}</td><td>{{ b }}</td>
+{% if a == b %}<td class="miss">Пропуск</td>{% else %}<td class="hit">{{ data.answer }}</td>{% endif %}</tr>
+{% endfor %}</tbody></table></div>
+</article>
+<section class="answer" id="{{ anchor }}">
+<div class="tag">Ответ совпал с прогнозом h{{ '₁' if data.family else '₀' }}</div>
+<code>h(t) = {{ data.result }}</code>
+<p>Число запросов при адаптивном выборе — {{ d+1 }}. Чтобы различать любые два многочлена
+из этих семейств при фиксированном выборе, нужно заранее задать {{ 2*d+1 }} различных аргументов.</p>
+</section>
+<details><summary>Повторить вычисление</summary>
+<code>python -m examples.probes --dimension {{ d }} --polynomial '{{ data.result }}'</code>
+</details>
+{% elif mode == 'responses' %}
+<section class="answer" id="{{ anchor }}">
+<div class="tag">{{ 'Единичный отрезок' if data.dimension == 1 else 'Единичный квадрат' }}</div>
+<p>Меры u = ({{ data.volumes|join(', ') }}) · Характеристики q = ({{ data.chi|join(', ') }})</p>
+<code>{{ data.result }}</code>
+</section>
+<article>
+<h2>Проверка степени</h2>
+<p>При постоянном по аргументу операторе все меры совпали бы. У аффинного оператора
+в каждом наборе не более одной смены знака, поэтому b₁ − b₂ + b₃ ≤ 1.
+Здесь u₁ − u₂ + u₃ = {{ data.volume_bound }}. На все наборы со строгим неравенством
+вместе остаётся нулевая мера.</p>
+{% if data.dimension == 1 %}
+<p>Определимое подмножество отрезка нулевой длины конечно. Его χ неотрицательна.
+Поэтому потребовалось бы q₁ − q₂ + q₃ ≤ 1, но q₁ − q₂ + q₃ = {{ data.chi_bound }}.</p>
+{% else %}
+<p>В квадрате часть нулевой площади может содержать кривые и иметь отрицательную χ.
+Именно такие части позволяют получить q₁ − q₂ + q₃ = {{ data.chi_bound }}
+уже для аффинного оператора.</p>
+{% endif %}
+<h3>Разбиение по знакам</h3>
+<p>В позиции i стоит 1, если P(i) &gt; 0, и 0 в остальных случаях. Последний столбец задаёт
+действие оператора на каждой части. При смене знака между i и i + 1 у многочлена есть корень в i + 1/2.</p>
+<div class="scroll"><table class="profile">
+<thead><tr><th>Набор</th><th>{{ 'Длина' if data.dimension == 1 else 'Площадь' }}</th><th>χ</th><th>Многочлен</th></tr></thead>
+<tbody>{% for row in data.rows %}
+<tr><td>{{ row.bits }}</td><td>{{ row.volume }}</td><td>{{ row.chi }}</td><td>{{ row.polynomial }}</td></tr>
+{% endfor %}</tbody></table></div>
+<h3>Суммы по таблице</h3>
+<p>Для каждого аргумента сложим меры и характеристики строк с единицей в соответствующей позиции.</p>
+<div class="scroll"><table class="profile">
+<thead><tr><th>Условие</th><th>Строки</th><th>Мера</th><th>χ</th></tr></thead>
+<tbody>{% for check in data.checks %}
+<tr><td>P({{ check.index }}) &gt; 0</td><td>{{ check.words|join(', ') }}</td><td>{{ check.volume }}</td><td>{{ check.chi }}</td></tr>
+{% endfor %}</tbody></table></div>
+<p class="note">Значения получены двумя способами. Критерий по суммам подъёмов и спусков
+и поиск допустимой таблицы в Z3 дали одну и ту же минимальную степень.</p>
+<details><summary>Повторить вычисление</summary>
+<code>python -m examples.responses --dimension {{ data.dimension }} --volumes {{ data.volumes|join(' ') }} --chi {{ data.chi|join(' ') }}</code>
+</details>
+</article>
 {% elif data and 'formula' in data %}
 <section class="answer" id="{{ anchor }}"><p>{{ data.formula }}</p>
 <div class="tag">Результат · {{ {'acf0':'ACF₀','real':'ℝ · ряды','rcf':'RCF'}[data.field] }}</div><code>{{ data.result }}</code></section>

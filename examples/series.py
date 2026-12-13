@@ -48,7 +48,7 @@ def main():
                         polynomial="3/4*(4*(2*x-1)^3-3*(2*x-1))")
     assert solve(f"forall a. ({image['result']}) <-> (a>1/4 and a<=1)",
                  trace=False, method="isolate")["result"] == "true"
-    print("При предпосылках § 5.3   ", image["result"])
+    print("При предпосылках § 5.4   ", image["result"])
     print("m    Число фаз в первом примере    Член с индексом 2m−1 во втором")
     for m in range(1, 13):
         print(f"{m:2}   {2*m:4}                          {check_bounds(m)}")

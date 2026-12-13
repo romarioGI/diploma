@@ -156,7 +156,14 @@ class _Problem:
             raise ValueError("Для modN требуется N ≥ 2.")
         self.extended = True
         tag = self.fresh()
-        self.moduli[tag] = (k, parse_term(self._calls(arg, _MOD, self._mod)))
+        # Comparing with zero retains the term as the atom's polynomial and
+        # records its variables before cancellation, including in nested modN.
+        inner = self._calls(arg, _MOD, self._mod)
+        atom, names = parse_with_symbols(f"({inner}) = 0")
+        chi = {v for obs, v in self.tags.items() if obs.index == 0}
+        if names - self.integers - self.moduli.keys() - chi:
+            raise ValueError("Аргумент modN должен быть целым.")
+        self.moduli[tag] = (k, atom.poly)
         return str(tag)
 
     def read(self, text):

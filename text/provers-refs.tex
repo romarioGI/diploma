@@ -1,63 +1,44 @@
-% Ссылки на код фиксируют версии, по которым сверены формулировки.
-\bibitem{paLean}
-Morrison K. The \texttt{omega} tactic // Lean~4.
-\href{https://lean-lang.org/doc/api/Lean/Elab/Tactic/Omega.html}{Документация}
-и \href{https://github.com/leanprover/lean4/blob/98f26184b4d8308ee0c68a0f6eb1c894cff15e5f/src/Lean/Elab/Tactic/Omega.lean}{исходный текст \texttt{Omega.lean}}
-(версия \texttt{98f26184}, 12.12.2026).
-
-\bibitem{paMath}
-The mathlib Community. Mathlib for Lean~4.
-\href{https://github.com/leanprover-community/mathlib4/blob/52aa05ef6593d24ba15f7b297b0d20ca83bafcc4/Mathlib/ModelTheory/Arithmetic/Presburger/Definability.lean}{Presburger definability and semilinear sets},
-\href{https://github.com/leanprover-community/mathlib4/blob/52aa05ef6593d24ba15f7b297b0d20ca83bafcc4/Mathlib/Tactic/Linarith/Frontend.lean}{\texttt{linarith} and \texttt{nlinarith}},
-\href{https://github.com/leanprover-community/mathlib4/blob/52aa05ef6593d24ba15f7b297b0d20ca83bafcc4/Mathlib/ModelTheory/Algebra/Field/IsAlgClosed.lean}{Algebraically closed fields}
-(версия \texttt{52aa05ef}, 13.12.2026).
-
-\bibitem{paMicro}
-Besson F., Makarov E. Micromega. Solvers for arithmetic goals over ordered
-rings // The Rocq Prover Reference Manual.
-\href{https://github.com/rocq-prover/rocq/blob/5689d440f223117493f66ced04c774bfe597ac35/doc/sphinx/addendum/micromega.rst}{Раздел о тактиках арифметики}
-(версия \texttt{5689d440}, 12.12.2026).
-
-\bibitem{paACF}
-Cohen C., Mahboubi A. A Formal Quantifier Elimination for Algebraically
-Closed Fields // Intelligent Computer Mathematics. Lecture Notes in
-Computer Science. Springer, 2010. Vol.~6167. P.~189--203.
-\url{https://doi.org/10.1007/978-3-642-14128-7_17}.
-Mathematical Components.
-\href{https://github.com/math-comp/math-comp/blob/e42f9e4bde9a7c7188306d0926ac6cfe9040b629/field/closed_field.v}{Модуль \texttt{closed\_field}}
-(версия \texttt{e42f9e4b}, 09.12.2026).
+\bibitem{qeCohen}
+Cohen C., Mahboubi A. Formal Proofs in Real Algebraic Geometry:
+From Ordered Fields to Quantifier Elimination //
+Logical Methods in Computer Science. 2012. Vol.~8, no.~1. Art.~2. P.~1--40.
+\href{https://doi.org/10.2168/LMCS-8(1:2)2012}{DOI 10.2168/LMCS-8(1:2)2012}.
 
 \bibitem{paRCF}
-Mathematical Components. Real Closed Fields.
-\href{https://github.com/math-comp/real-closed/blob/5c398ced856feb19adede0b31c5d93d7ed717a41/theories/ordered_qelim.v}{Общая схема элиминации}
-и \href{https://github.com/math-comp/real-closed/blob/5c398ced856feb19adede0b31c5d93d7ed717a41/theories/qe_rcf.v}{проекция для вещественно замкнутых полей}
-(версия \texttt{5c398ced}, 09.12.2026).
-
-\bibitem{paCAD}
-Vermande Q. Cylindrical Algebraic Decomposition in Coq/Rocq //
-Proceedings of the 15th ACM SIGPLAN International Conference on
-Certified Programs and Proofs. 2026. P.~45--58.
-\url{https://doi.org/10.1145/3779031.3779100}.
-Mathematical Components.
-\href{https://github.com/math-comp/cad/blob/52e6b88b8801b79d2a906332b7c42960dcf27b8f/theories/cylinder.v}{Модуль \texttt{cylinder}}
-(версия \texttt{52e6b88b}, 25.08.2025).
+Mathematical Components. Real Closed Fields. Модули
+\href{https://github.com/math-comp/real-closed/blob/5c398ced856feb19adede0b31c5d93d7ed717a41/theories/ordered_qelim.v}{\texttt{ordered\_qelim}},
+\href{https://github.com/math-comp/real-closed/blob/5c398ced856feb19adede0b31c5d93d7ed717a41/theories/qe_rcf_th.v}{\texttt{qe\_rcf\_th}}
+и \href{https://github.com/math-comp/real-closed/blob/5c398ced856feb19adede0b31c5d93d7ed717a41/theories/qe_rcf.v}{\texttt{qe\_rcf}}.
+Версия \texttt{5c398ced}, 2026.
 
 \bibitem{paTau}
 The Tau Ceti Contributors.
-\href{https://github.com/TauCetiProject/TauCeti/blob/51781f97055ac92adb859626970950eefba37125/TauCeti/Geometry/RealAlgebraic/CAD/Existence.lean}{Existence of adapted cylindrical algebraic decompositions}.
-\href{https://github.com/TauCetiProject/TauCeti/blob/51781f97055ac92adb859626970950eefba37125/TauCeti/Geometry/RealAlgebraic/Semialgebraic/QuantifierElimination.lean}{Quantifier elimination from projection closure}.
-Morrison K. \href{https://github.com/TauCetiProject/TauCeti/blob/51781f97055ac92adb859626970950eefba37125/TauCeti/Algebra/Polynomial/Sturm/Tarski.lean}{Sturm--Tarski over an arbitrary real closed ordered field}
-(версия \texttt{51781f97}, 13.12.2026).
+\href{https://github.com/TauCetiProject/TauCeti/blob/2e5ce2b8d1db4312b184b42c5ee179ba0461e696/TauCeti/Geometry/RealAlgebraic/CAD/Existence.lean}{Existence of adapted cylindrical algebraic decompositions}.
+\href{https://github.com/TauCetiProject/TauCeti/blob/2e5ce2b8d1db4312b184b42c5ee179ba0461e696/TauCeti/Geometry/RealAlgebraic/Semialgebraic/QuantifierElimination.lean}{Quantifier elimination from projection closure}.
+Tau Ceti. Версия \texttt{2e5ce2b8}, 2026.
+
+\bibitem{paMath}
+The mathlib Community. Lean~4.
+\href{https://github.com/leanprover-community/mathlib4/blob/52aa05ef6593d24ba15f7b297b0d20ca83bafcc4/Mathlib/Tactic/Linarith/Frontend.lean}{Mathlib.Tactic.Linarith.Frontend}.
+Тактики \texttt{linarith} и \texttt{nlinarith}.
+Версия \texttt{52aa05ef}, 2026.
 
 \bibitem{paHex}
-Lean FRO. Пакет \texttt{hex-rcf} для Lean~4.
-\href{https://github.com/leanprover/hex-rcf/blob/670b75dbc3bb29c07dcc2a0b5cd54084347c4be5/README.md}{Описание тактики \texttt{rcf}}
-и \href{https://github.com/leanprover/hex-rcf/blob/670b75dbc3bb29c07dcc2a0b5cd54084347c4be5/HexRCF/Soundness.lean}{доказательство корректности проверки сертификатов}
-(версия \texttt{670b75db}, 13.12.2026).
+Lean FRO. \href{https://github.com/leanprover/hex-rcf/tree/670b75dbc3bb29c07dcc2a0b5cd54084347c4be5}{Пакет \texttt{hex-rcf} для Lean~4}.
+Тактика \texttt{rcf}, модули \texttt{Carrier}, \texttt{Cells} и \texttt{Decision}.
+Версия \texttt{670b75db}, 2026.
 
-\bibitem{paSturm}
-Mascarenhas T., Saccomani P., Pereira S.
-\href{https://github.com/leanprover-community/mathlib4/blob/52aa05ef6593d24ba15f7b297b0d20ca83bafcc4/Mathlib/Analysis/Polynomial/Sturm.lean}{Sturm's theorem and the Sturm--Tarski theorem}.
-Cadman P.
-\href{https://github.com/leanprover-community/mathlib4/blob/52aa05ef6593d24ba15f7b297b0d20ca83bafcc4/Mathlib/Tactic/RealRootCount/SturmCertificate.lean}{A certificate for a Sturm sequence} //
-Mathlib for Lean~4 (версия \texttt{52aa05ef}, 13.12.2026).
+\bibitem{paCAD}
+Vermande Q. Cylindrical Algebraic Decomposition.
+Mathematical Components.
+\href{https://github.com/math-comp/cad/blob/52e6b88b8801b79d2a906332b7c42960dcf27b8f/theories/cylinder.v}{Модуль \texttt{cylinder}}.
+Версия \texttt{52e6b88b}, 2025.
+
+\bibitem{paCooper}
+Cooper D.~C.
+\href{https://www21.in.tum.de/teaching/logik/SS16/Exercises/Cooper.pdf}{Theorem Proving in Arithmetic without Multiplication} //
+Machine Intelligence. Vol.~7. Edinburgh University Press, 1972. P.~91--99.
+
+\bibitem{paCooperCode}
+Baek S. \href{https://github.com/avigad/qelim/tree/b7d22864f1f0a2d21adad0f4fb3fc7ba665f8e60/lia/cooper}{\texttt{qelim}. Алгоритм Купера на Lean~3}.
+Модули \texttt{qe} и \texttt{correctness}. Версия \texttt{b7d22864}, 2018.

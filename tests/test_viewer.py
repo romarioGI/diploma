@@ -1,4 +1,5 @@
 """Exercise the actual loopback server and standalone Python reports."""
+from html import escape
 import json
 from pathlib import Path
 import re
@@ -151,16 +152,46 @@ class ViewerTests(unittest.TestCase):
 
     def test_gallery(self):
         examples = run()
-        self.assertEqual(len(examples), 11)
+        self.assertEqual(len(examples), 22)
+        self.assertEqual(examples[2]["data"]["result"], "4*c - 1 > 0 and c - 4 < 0")
+        self.assertEqual(examples[3]["data"]["result"], "3*b - 2 >= 0")
         report = html(gallery=examples)
+        self.assertIn("От таблиц знаков к кванторам по операторам", report)
         self.assertNotIn("<script", report)
         ids = re.findall(r' id="([^"]+)"', report)
         self.assertEqual(len(set(ids)), len(ids))
         self.assertTrue(set(re.findall(r' (?:for="|href="#)([^"]+)"', report)) <= set(ids))
-        for i, example in enumerate(examples, 1):
+        chapters = report.split('<div class="chapter"')[1:]
+        self.assertEqual(len(chapters), len(examples))
+        for i, (example, chapter) in enumerate(zip(examples, chapters), 1):
             self.assertIn(f'ex{i}', ids)
-            self.assertIn(example['title'], report)
+            self.assertIn(f'href="#ex{i}"', report)
+            self.assertIn(f'id="result{i}"', chapter)
+            self.assertIn(example["title"], chapter)
         self.assertIn('(7/10, 2/3)', report)
+        for i in range(len(examples)-9, len(examples)-3):
+            entry = examples[i]
+            self.assertEqual(entry["data"]["mode"], "functions")
+            self.assertIn(escape(entry["question"]), chapters[i])
+            self.assertIn(escape(entry["data"]["formula"]), chapters[i])
+            self.assertIn(escape(entry["data"]["result"]), chapters[i])
+        for i, (m, degree) in enumerate(((1, 2), (2, 1)), len(examples)-3):
+            data = examples[i]["data"]
+            self.assertEqual((data["mode"], data["dimension"], data["degree"]), ("responses", m, degree))
+            self.assertEqual([r["volume"] for r in data["checks"]], ["3/4", "1/2", "3/4"])
+            self.assertEqual([r["chi"] for r in data["checks"]], [7, -3, 2])
+            self.assertIn(f"Минимальная степень — {degree}", chapters[i])
+            self.assertIn(f"--dimension {m} --volumes 3/4 1/2 3/4 --chi 7 -3 2", chapters[i])
+            for row in data["rows"]:
+                self.assertIn("<tr><td>{bits}</td><td>{volume}</td><td>{chi}</td>"
+                              "<td>{polynomial}</td></tr>".format(**row), chapters[i])
+        probe = examples[-1]["data"]
+        self.assertEqual((probe["mode"], probe["dimension"], probe["family"]), ("probes", 2, 1))
+        self.assertEqual(chapters[-1].count('class="miss">Пропуск'), 2)
+        self.assertIn('<td class="hit">250</td>', chapters[-1])
+        self.assertIn(f"h(t) = {probe['result']}", chapters[-1])
+        for t, a, b in probe["samples"] + probe["comparisons"]:
+            self.assertIn(f"<tr><td>{t}</td><td>{a}</td><td>{b}</td>", chapters[-1])
 
     def test_command_line(self):
         cmd = [sys.executable, "-m", "tarski"]
