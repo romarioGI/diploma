@@ -1,0 +1,108 @@
+{# One frame for each actual insertion. All indices refer to the current
+   columns except split.interval, which belongs to the preceding frame. #}
+{% macro axis(columns, additions, truth) %}
+<tr><th scope="col">Многочлен</th>
+{% for label in columns %}
+{% set i=loop.index0 %}
+<th scope="col" class="axis {{ 'point' if i%2 else 'interval' }}{{ ' fresh' if i in additions else '' }}{{ ' solution' if truth and truth[i] else '' }}">
+<span aria-hidden="true"></span>{{ label }}</th>
+{% endfor %}</tr>
+{% endmacro %}
+{% for step in data.steps %}
+{% set stepid=loop.index %}
+{% set exists=step.quantifier=='exists' %}
+{% set quantified='∃' if exists else '∀' %}
+{% set branches=step.branches %}
+{% set shown=branches|selectattr('result','equalto',exists)|first|default(branches[0]) %}
+<article>
+<div class="tag">Шаг {{ stepid }} / {{ loop.length }} · {{ 'Изоляция корней' if step.method=='isolate' else 'Насыщение таблицы' }}</div>
+<h2>{{ quantified }}{{ step.variable }} ({{ step.body }})</h2>
+{% if loop.first %}
+<details><summary>Как читать таблицу знаков</summary>
+<p>Каждый столбец соответствует одной точке или открытому интервалу. В одной строке стоят знаки
+одного многочлена. Обозначение α₁ принадлежит самой левой граничной точке текущего кадра.
+Расстояния на схеме условные.</p>
+{% if step.method=='table' %}
+<p>К исходным многочленам добавляются производные и псевдоостатки. Сначала заполняются строки
+меньших степеней. Нули производной разбивают прямую на интервалы монотонности.
+Если на концах знаки нового многочлена противоположны, внутри появляется ровно один корень.</p>
+{% endif %}
+<p>В последнем кадре читаем каждый столбец сверху вниз. Подставляем знаки в формулу под
+квантором и записываем «да» либо «нет» в строку «Тело». Если хотя бы на одном интервале стоит «да»,
+решений у тела бесконечно много. Иначе считаем отмеченные точки.</p>
+</details>
+{% endif %}
+<p>{{ 'Для ∃ достаточно одного «да».' if exists else 'Для ∀ нужно «да» во всех столбцах.' }}
+{% if branches|length>1 %}
+Объединяем условия тех ветвей, где {{ quantified }}{{ step.variable }} даёт истину.
+Таких ветвей <b>{{ branches|selectattr('result')|list|length }} из {{ branches|length }}</b>.
+{% endif %}</p>
+<p class="reduced">После исключения <code>{{ step.variable }}</code> получаем <code>{{ step.result }}</code></p>
+{% if branches|length>1 %}<p class="note">Каждая таблица относится к указанным условиям на параметры.
+Программа проверяет их совместимость лишь частично. Число решений относится к телу этого шага.</p>{% endif %}
+{% for branch in branches %}
+{% set key=(anchor if gallery else '')~'s'~stepid~'b'~loop.index %}
+<details class="branch" {{ 'open' if branch is sameas shown else '' }}>
+<summary>{{ 'Вся прямая' if branch.condition=='true' else 'При ' ~ branch.condition }}
+<span class="verdict {{ 'pos' if branch.result else 'neg' }}">{{ quantified }}{{ step.variable }} · {{ 'истина' if branch.result else 'ложь' }}</span>
+<span class="count">Решений тела · {{ '∞' if branch.solutions=='infinite' else branch.solutions }}</span>
+</summary>
+{% set first_split=branch.frames|selectattr('splits','defined')|selectattr('splits')|first %}
+{% for frame in branch.frames %}
+{% set id=key~'f' %}
+{% set final=loop.last %}
+{% set splits=frame.get('splits',[]) %}
+{% set additions=splits|map(attribute='point')|list %}
+<input type="radio" name="{{ key }}" class="toggle" id="{{ id }}{{ loop.index }}" aria-label="Кадр {{ loop.index }}" {{ 'checked' if loop.first else '' }}>
+<div class="frame">
+{% if loop.length>1 %}
+<nav><b>Кадр {{ loop.index }} / {{ loop.length }}</b>
+{% if not loop.first %}<label class="move back" for="{{ id }}{{ loop.index-1 }}">← Назад</label>{% endif %}
+{% if not final %}<label class="move" for="{{ id }}{{ loop.index+1 }}">Далее →</label>
+{% if loop.first and first_split is defined and first_split not in (frame, loop.nextitem, branch.frames[-1]) %}
+<label class="move back" for="{{ id }}{{ branch.frames.index(first_split)+1 }}">К первому корню</label>
+{% endif %}
+<label class="move back" for="{{ id }}{{ loop.length }}">Итог</label>{% else %}
+<label class="move back" for="{{ id }}1">С начала</label>{% endif %}</nav>
+{% endif %}
+{% if step.method=='table' and frame.rows %}<h3><code>{{ frame.rows[-1].polynomial }}</code> · {{ frame.rows[-1].source }}</h3>{% endif %}
+<p class="note">{{ frame.note }}</p>
+{% if splits %}
+<div class="cuts">
+{% set old=loop.previtem.columns if not loop.first else ['(−∞, +∞)'] %}
+{% for split in splits %}
+{% set k=split.point %}
+<p><code>{{ old[split.interval] }}</code> → <code>{{ frame.columns[k-1] }}</code>
+<code class="fresh-label">{{ frame.columns[k] }}</code> <code>{{ frame.columns[k+1] }}</code></p>
+{% endfor %}
+<p class="note">Слева прежний интервал. Справа два интервала и точка между ними. Все три столбца наследуют
+прежние знаки. Точки заново нумеруются слева направо.</p>
+</div>
+{% endif %}
+<div class="axis-key">
+<b>Точек · {{ frame.columns|length // 2 }}</b>
+<span>Интервалов · {{ frame.columns|length // 2 + 1 }}</span>
+<span>Столбцов · {{ frame.columns|length }}</span>
+{% if splits %}<span class="marker">○ Новая точка</span>{% endif %}
+{% if final %}<span class="pos">Зелёный · тело истинно</span>{% endif %}
+</div>
+<div class="scroll"><table><thead>{{ axis(frame.columns, additions, branch.truth if final else []) }}</thead>
+<tbody>{% for row in frame.rows %}<tr {{ 'class=new' if loop.last and step.method=='table' else '' }}><td>{{ row.polynomial }}</td>{% for s in row.signs %}{{ sign(s) }}{% endfor %}</tr>{% endfor %}
+{% if final %}<tr><td>Тело</td>{% for truth in branch.truth %}<td class="{{ 'hit' if truth else 'miss' }}">{{ 'да' if truth else 'нет' }}</td>{% endfor %}</tr>{% endif %}
+</tbody></table></div>
+{% if step.method=='isolate' %}{% for row in frame.rows %}<p class="note">{{ row.polynomial }} · {{ row.source }}</p>{% endfor %}{% endif %}
+{% if final %}
+<p class="decision">
+{% if branch.result == exists %}
+{% set i=branch.truth.index(exists) %}
+{{ 'Свидетель' if exists else 'Контрпример' }} в столбце
+<code>{{ frame.columns[i] }}</code>. {{ 'Достаточно одной подходящей точки.' if exists else 'Из-за этого столбца нарушена всеобщность.' }}
+{% elif exists %}Подходящих точек нет.
+{% else %}На всей прямой тело истинно.{% endif %}
+{% if branches|length>1 %}
+Условие <code>{{ branch.condition }}</code> {{ 'входит в объединение истинных ветвей' if branch.result else 'не входит в объединение истинных ветвей' }}.
+{% endif %}</p>
+{% endif %}
+</div>
+{% endfor %}</details>{% endfor %}</article>
+{% endfor %}

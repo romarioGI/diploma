@@ -2,7 +2,7 @@
 
 A row is the part of the cube on which the signs of P(1),...,P(k)
 give a particular bit string, with 1 for positive and 0 for nonpositive.
-The partition lemma of chapter 7 realizes the table. The program does
+The partition lemma for definable sets realizes the table. The program does
 not construct coordinates for those parts.
 """
 import argparse

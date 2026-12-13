@@ -8,7 +8,7 @@ from unittest import TestCase
 
 from sympy import Rational, Symbol
 
-from examples.operators import reports
+from examples.operators import IDENTITY, reports
 from tarski import functions
 from tarski.operators import coefficient_names, eliminate, translate
 from tarski.syntax import parse
@@ -19,7 +19,9 @@ class OperatorTests(TestCase):
     def test_examples(self):
         results = [r["data"]["result"] for r in reports()]
         self.assertEqual(results[:3], ["false", "true", "true"])
-        constant, affine, euler = map(parse, results[3:])
+        constant, affine, euler = map(parse, results[3:6])
+        self.assertEqual(len(results), 7)
+        self.assertIdentity(results[-1])
         points = list(map(Rational, [-1, 0, 1, 2])) + [Rational(1, 2), Rational(1, 10**20)]
         for u, v in product(points, repeat=2):
             env = {Symbol("u"): u, Symbol("v"): v}
@@ -128,7 +130,32 @@ class OperatorTests(TestCase):
             self.assertIn("exists P_0. exists P_1. forall f.", run)
             self.assertIn("false", run)
             page = out.read_text("utf-8")
-            self.assertIn("Глава 8", page)
+            self.assertIn("Глава 10", page)
             self.assertIn("P(f)^2=f^2+1", page)
             self.assertIn("P_0", page)
             self.assertIn("<code>false</code>", page)
+
+    def assertIdentity(self, answer):
+        self.assertNotIn("P_", answer)
+        self.assertIn("P(0)", answer)
+        self.assertIn("P(1)", answer)
+        query = f"forall P. ({answer}) <-> every(P(0)=0 and P(1)=1)"
+        self.assertEqual(eliminate(query, {"P": 1}), "true")
+
+    def test_free_operator_cli_and_export(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "free.html"
+            args = [sys.executable, "-m", "examples.operators", "--operator", "P=1",
+                    "--html", str(path), IDENTITY]
+            source = subprocess.check_output(args, text=True)
+            self.assertNotIn("P_", source)
+            answer = source.strip().splitlines()[-1]
+            self.assertIdentity(answer)
+            page = path.read_text("utf-8")
+            self.assertIn(f"<code>{answer}</code>", page)
+            self.assertIn("P_1 = P(1) − P(0)", page)
+            self.assertIn("Переход к коэффициентам", page)
+            self.assertIn("--output source", page)
+            raw = subprocess.check_output([*args, "--output", "coefficients"], text=True)
+            self.assertIn("P_1", raw)
+            self.assertIn("--output coefficients", path.read_text("utf-8"))

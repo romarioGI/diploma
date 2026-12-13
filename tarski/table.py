@@ -37,6 +37,7 @@ class Table:
         self.signs: dict[Expr, list[int]] = {}
         self.roots: list[Expr] = []  # one defining polynomial per point
         self.frames: list[dict] = []
+        self.splits: list[dict] = []
 
     def add(self, p, source):
         u, scale = specialize(p, self.x, self.conditions)
@@ -79,6 +80,7 @@ class Table:
 
     def insert(self, row: Row):
         p = row.polynomial
+        self.splits = []
         if not row.degree:
             self.signs[p] = [row.leading] * (2 * len(self.roots) + 1)
             return "Постоянный по переменной многочлен имеет один знак на всей прямой."
@@ -98,6 +100,10 @@ class Table:
                 # derivative-free interval (Rolle). Ignore this impossible path.
                 raise Inconsistent
             if left * right < 0:
+                # Zero-based column numbers in the previous and current frame.
+                # Even columns are intervals, odd columns are root points.
+                if self.trace:
+                    self.splits.append({"interval": 2*j, "point": len(new) + 1})
                 new.extend([left, 0, right])
                 indices.extend([2*j] * 3)
                 roots.append(p)
@@ -134,11 +140,11 @@ class Table:
             if self.trace:
                 budget(len(self.signs) * (2 * len(self.roots) + 1))
                 self.frames.append({
-                    "columns": labels(len(self.roots)), "note": note,
+                    "columns": labels(len(self.roots)), "note": note, "splits": self.splits,
                     "rows": [{"polynomial": pretty(p), "signs": values,
                               "source": self.rows[p].source} for p, values in self.signs.items()],
                 })
         if self.trace and not self.frames:
-            self.frames.append({"columns": labels(0), "rows": [],
+            self.frames.append({"columns": labels(0), "rows": [], "splits": [],
                                 "note": "Значение формулы уже известно на всей прямой."})
         return aliases

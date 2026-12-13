@@ -15,14 +15,19 @@
 {% for name, title, values in items %}<button class="secondary" type="submit" form="{{ name }}">{{ title }}</button>{% endfor %}
 </div>
 {% endmacro %}
-<div class="controls">
+<div class="controls" id="inputs">
 {% for name,title in tabs %}
 <input class="toggle" type="radio" name="tab" id="{{ name }}" {{ 'checked' if selected == name else '' }}><label class="tab" for="{{ name }}">{{ title }}</label>
 {% endfor %}
 {% set example = "exists x. sum_is(x,[0],[0,r],[1,-r],a)" %}
+{% set table_presets = [
+    ('table-point', 'x² = a, x > 1', dict(formula=table_examples[0])),
+    ('table-range', 'x² ≤ a, x ≥ 2', dict(formula=table_examples[1])),
+    ('table-nested', 'Два квантора', dict(formula='forall y. exists x. x^2=y^2-1', method='isolate'))
+] %}
 <form class="qe" method="post" action="/#answer">
 <div class="inline"><label class="wide">Формула первого порядка
-<input name="formula" autocomplete="off" spellcheck="false" required value="{{ formula('qe','exists x. x^2=a and x>1') }}"></label></div>
+<input name="formula" autocomplete="off" spellcheck="false" required value="{{ formula('qe',table_examples[0]) }}"></label></div>
 <div class="inline"><label>Поле<select name="field"><option value="rcf">Вещественно замкнутое</option>
 <option value="real" {{ 'selected' if params.get('field')=='real' else '' }}>ℝ · тригонометрия и ряды</option>
 <option value="acf0" {{ 'selected' if params.get('field')=='acf0' else '' }}>Алгебраически замкнутое · char 0</option></select></label>
@@ -40,6 +45,7 @@
 <p>Предикат <code>sum_is</code> дополнительно проверяет, равна ли сумма последнему аргументу. Если ряд расходится, предикат ложен при любом значении этого аргумента. Пример с четырьмя фазами сходимости и тремя значениями суммы · <code>exists x. sum_is(x,[0,1,0,-1],[0,0,2,-1],[2,-1,-2,1],a)</code>.</p>
 </details>
 {{ actions() }}
+{{ presets(table_presets) }}
 </form>
 <form class="roots" method="post" action="/#answer">
 <div class="inline">{% for key,title,value,wide in [('p','Многочлен p','(x^2-2)*(x-1)^2',true),('q','Вес q','x-1',true),('var','Переменная','x',false),('left','Левый конец','',false),('right','Правый конец','',false)] %}
@@ -131,7 +137,7 @@
 {{ presets(phase_examples) }}
 </form>
 {% set series_examples = [('series-example', '', dict(field='real', formula=example))] %}
-{% for name, title, values in function_examples + time_examples + phase_examples + series_examples + square_examples %}
+{% for name, title, values in table_presets + function_examples + time_examples + phase_examples + series_examples + square_examples %}
 <form id="{{ name }}" method="post" action="/#answer">
 {% for key,value in values.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
 </form>

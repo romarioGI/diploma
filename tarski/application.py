@@ -7,6 +7,10 @@ from .sturm import explain_sturm
 from .syntax import parse_term
 
 
+# The browser presets and the standalone gallery submit the same two inputs.
+TABLE_EXAMPLES = ("exists x. x^2=a and x>1", "exists x. x^2<=a and x>=2")
+
+
 _ROOT_FIELDS = {"p", "q", "var", "left", "right"}
 _INPUTS = {
     "qe": {"formula", "method", "field"},
@@ -149,12 +153,25 @@ def demonstration(data: dict) -> str:
             lines.append(f"\n{step['quantifier']} {step['variable']}. ({step['body']})")
             for branch in step["branches"]:
                 lines.append(f"При условии {branch['condition']}")
+                before = ["(−∞, +∞)"]
                 for frame in branch["frames"]:
+                    if step["method"] == "table" and frame["rows"]:
+                        row = frame["rows"][-1]
+                        lines.append(f"{row['polynomial']} · {row['source']}")
                     lines.append(frame["note"])
-                    lines.append("  ".join(frame["columns"]))
+                    columns = frame["columns"]
+                    for split in frame.get("splits", []):
+                        i = split["point"]
+                        lines.append(before[split["interval"]] + " → " + "  ".join(columns[i-1:i+2]))
+                    lines.append("  ".join(columns))
                     for row in frame["rows"]:
                         lines.append("  ".join("0+−"[s] for s in row["signs"]) + "    " + row["polynomial"])
+                    before = columns
                 lines.append("  ".join("1" if t else "0" for t in branch["truth"]) + "    тело")
+                count = "∞" if branch["solutions"] == "infinite" else branch["solutions"]
+                symbol = "∃" if step["quantifier"] == "exists" else "∀"
+                lines.append(f"Решений тела — {count}. {symbol}{step['variable']} "
+                             f"→ {'истина' if branch['result'] else 'ложь'}")
             lines.append("Итог шага    " + step["result"])
         lines.extend(data["notes"])
     lines.append(f"Ответ    {data['result']}")

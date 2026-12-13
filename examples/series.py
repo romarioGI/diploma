@@ -1,4 +1,4 @@
-"""Reproduce the exact projections and both sharpness examples of chapter 5."""
+"""Reproduce exact projections and both sharpness examples for series."""
 from sympy import I, Rational, expand_complex, im, re
 
 from tarski import convergence_locus, solve, solve_image
@@ -48,7 +48,7 @@ def main():
                         polynomial="3/4*(4*(2*x-1)^3-3*(2*x-1))")
     assert solve(f"forall a. ({image['result']}) <-> (a>1/4 and a<=1)",
                  trace=False, method="isolate")["result"] == "true"
-    print("При предпосылках § 5.4   ", image["result"])
+    print("При непрерывности h и оценке |h − P| ≤ 1/4 на [0, 1]   ", image["result"])
     print("m    Число фаз в первом примере    Член с индексом 2m−1 во втором")
     for m in range(1, 13):
         print(f"{m:2}   {2*m:4}                          {check_bounds(m)}")

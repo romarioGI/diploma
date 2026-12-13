@@ -253,13 +253,15 @@ class _Euler:
             self.p.current["witness"] = _witness(kind, test, unknowns, pieces)
         return result
 
-    def show(self, body):
+    def show(self, body, *, render_event=render):
+        used = {v.decl().name() for v in get_vars(body)}
         labels = {str(tag): ("chi" if not obs.index else f"vol{obs.index}") +
-                  "(" + render(obs.event) + ")" for tag, obs in self.tags.items() if obs.index >= 0}
+                  "(" + render_event(obs.event) + ")" for tag, obs in self.tags.items()
+                  if obs.index >= 0 and str(tag) in used}
         return _render(body, labels)
 
 
-def solve(problem, prefix, matrix):
+def solve(problem, prefix, matrix, *, render_event=render):
     try:
         job = _Euler(problem)
         body = z3.simplify(job.translate(matrix))
@@ -279,6 +281,6 @@ def solve(problem, prefix, matrix):
                 problem.current["result"] = (text if len(text) <= 20_000 else
                                              f"Длина формулы после шага — {len(text)} знаков")
                 problem.frames.append(problem.current)
-        return job.show(body)
+        return job.show(body, render_event=render_event)
     except z3.Z3Exception as error:
         raise LimitExceeded("Z3 не завершил элиминацию. Упростите формулу.") from error

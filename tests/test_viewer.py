@@ -1,5 +1,5 @@
 """Exercise the actual loopback server and standalone Python reports."""
-from html import escape
+from html import escape, unescape
 import json
 from pathlib import Path
 import re
@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 
 import uvicorn
 
+from examples import landmarks
 from examples.extensions import SQUARE, run
 from tarski import solve
 from tarski.web import app, html
@@ -102,6 +103,52 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(page.count("<table>"), frames)
         self.assertIn("совместимость", page)
 
+    def test_edit_formula_updates_table_and_projection(self):
+        start = self.send("")
+        for name, formula, result, hits, poly in [
+                ("table-point", "exists x. x^2=a and x>1", "a - 1 > 0", [7], "x - 1"),
+                ("table-range", "exists x. x^2<=a and x>=2", "a - 4 >= 0", [5, 6, 7], "x - 2"),
+                (None, "exists t. t^2<=p and t>=5", "p - 25 >= 0", [5, 6, 7], "t - 5")]:
+            with self.subTest(formula=formula):
+                if name:
+                    self.assertIn(f'form="{name}"', start)
+                    form = re.search(fr'<form id="{name}"[^>]*>(.*?)</form>', start, re.S)[1]
+                    params = {k: unescape(v) for k, v in re.findall(r'name="(\w+)" value="([^"]*)"', form)}
+                    self.assertEqual(params, dict(formula=formula))
+                else:
+                    params = dict(formula=formula)
+                data = self.send("solve", params)
+                self.assertEqual(data["result"], result)
+                best = data["steps"][0]["branches"][-1]
+                self.assertEqual([i for i, t in enumerate(best["truth"]) if t], hits)
+                for path in ("", "export"):
+                    page = self.send(path, params)
+                    self.assertEqual('href="#inputs"' in page, path == "")
+                    self.assertIn(f'<code>{escape(result)}</code>', page)
+                    self.assertIn(f'<td>{poly}</td>', page)
+                    final = page.rsplit('<div class="frame">', 1)[1]
+                    headers = re.findall(r'class="axis ([^"]+)"', final)
+                    self.assertEqual([i for i, h in enumerate(headers) if "solution" in h], hits)
+                    self.assertEqual([i for i, h in enumerate(headers) if "fresh" in h], [1, 7])
+                    self.assertEqual(final.count('class="hit">да'), len(hits))
+                    self.assertIn(escape(best["condition"]), final)
+                    self.assertIn(escape(best["frames"][-1]["columns"][hits[0]]), final)
+
+    def test_new_roots_and_counterexample(self):
+        for bound, result, columns in [(2, "true", 9), (1, "false", 7)]:
+            page = html(solve(f"exists x. x^2<{bound} and x>1"))
+            final = page.rsplit('<div class="frame">', 1)[1]
+            self.assertIn(f'<code>{result}</code>', page)
+            self.assertIn(f'Столбцов · {columns}', final)
+            self.assertEqual(final.count('class="fresh-label"'), bound)
+            self.assertEqual('class="axis interval solution"' in final, bound == 2)
+        nested = html(solve("forall y. exists x. x^2=y^2-1", method="isolate"))
+        final = nested.rsplit('<div class="frame">', 1)[1]
+        self.assertIn("Контрпример в столбце", final)
+        self.assertIn("<code>(α₁, α₂)</code>", final)
+        self.assertIn("α₁ = -1, α₂ = 1", final)
+        self.assertNotIn("fresh-label", final)
+
     def test_real_series_api_and_export(self):
         params = dict(field="real",
                       formula="exists x. converges(x,[0],[0,0,1],[1,0,-1]) and cos(x)=a")
@@ -152,9 +199,17 @@ class ViewerTests(unittest.TestCase):
 
     def test_gallery(self):
         examples = run()
-        self.assertEqual(len(examples), 22)
-        self.assertEqual(examples[2]["data"]["result"], "4*c - 1 > 0 and c - 4 < 0")
-        self.assertEqual(examples[3]["data"]["result"], "3*b - 2 >= 0")
+        self.assertEqual(len(examples), 34)
+        results = {r["title"]: r["data"]["result"] for r in examples}
+        self.assertEqual(results["Две высоты и одна парабола"], "4*c - 1 > 0 and c - 4 < 0")
+        self.assertEqual(results["Один фильтр для всех частот"], "3*b - 2 >= 0")
+        fields = {r["data"]["field"]: r["data"]["result"] for r in examples
+                  if r["data"].get("formula") == landmarks.FIELDS}
+        self.assertEqual(fields, {"rcf": "false", "acf0": "true"})
+        for formula in [landmarks.CAUCHY, landmarks.ALTITUDES, landmarks.CUBIC]:
+            data, = [r["data"] for r in examples if r["data"].get("formula") == formula]
+            self.assertEqual(data["result"], "true")
+            self.assertTrue(data["steps"])
         report = html(gallery=examples)
         self.assertIn("От таблиц знаков к кванторам по операторам", report)
         self.assertNotIn("<script", report)
@@ -169,9 +224,14 @@ class ViewerTests(unittest.TestCase):
             self.assertIn(f'id="result{i}"', chapter)
             self.assertIn(example["title"], chapter)
         self.assertIn('(7/10, 2/3)', report)
-        for i in range(len(examples)-9, len(examples)-3):
+        self.assertIn('href="#ex3">Сравнить с', chapters[1])
+        self.assertIn('href="#ex2">Сравнить с', chapters[2])
+        self.assertIn("a - 1 &gt; 0", chapters[1])
+        self.assertIn("a - 4 &gt;= 0", chapters[2])
+        for i in range(len(examples)-10, len(examples)-3):
             entry = examples[i]
             self.assertEqual(entry["data"]["mode"], "functions")
+            self.assertEqual(entry["output"], "source")
             self.assertIn(escape(entry["question"]), chapters[i])
             self.assertIn(escape(entry["data"]["formula"]), chapters[i])
             self.assertIn(escape(entry["data"]["result"]), chapters[i])
@@ -205,3 +265,6 @@ class ViewerTests(unittest.TestCase):
         out = subprocess.check_output([*cmd, "--demo", "exists x. x^2=2"], text=True)
         self.assertIn("α₁", out)
         self.assertIn("x^2 - 2", out)
+        self.assertIn("Производная x^2 - 2 по x", out)
+        self.assertIn("(−∞, +∞) → (−∞, α₁)  α₁  (α₁, +∞)", out)
+        self.assertIn("Решений тела — 2. ∃x → истина", out)

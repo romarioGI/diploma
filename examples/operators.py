@@ -1,9 +1,13 @@
-"""Reproduce the local operator examples of chapter 8."""
+"""Reproduce the examples of local polynomial operators on definable functions."""
 import argparse
 from pathlib import Path
+import shlex
 
 from tarski import functions
-from tarski.operators import translate
+from tarski.operators import calculate
+
+
+IDENTITY = "forall f. every(P(f)=f)"
 
 
 def examples():
@@ -18,17 +22,26 @@ def examples():
     yield ("Длина и характеристика множества смены знака",
            "exists P. vol1(P(0)>0 and P(1)<0)=u and chi(P(0)>0 and P(1)<0)=n",
            {"P": 1}, "n")
+    yield "Когда свободный оператор P тождественен", IDENTITY, {"P": 1}, ""
 
 
-def report(title, formula, degrees, integers="", dimension=1):
+def report(title, formula, degrees, integers="", dimension=1, *, output="source"):
     bounds = ", ".join(f"deg {name} ≤ {d}" for name, d in degrees.items())
-    data = functions.calculate(dict(formula=translate(formula, degrees, integers=integers),
-                                    integers=integers, dimension=str(dimension)))
-    return dict(title=title, chapter="Глава 8", question=f"{bounds}. {formula}", data=data)
+    data = calculate(formula, degrees, integers=integers, dimension=dimension, output=output)
+    command = ["python", "-m", "examples.operators", "--output", output,
+               "--dimension", str(dimension)]
+    for name, d in degrees.items():
+        command.extend(["--operator", f"{name}={d}"])
+    if integers:
+        command.extend(["--integers", integers])
+    command.extend(["--demo", formula])
+    return dict(title=title, chapter="Глава 10", question=f"{bounds}. {formula}", data=data,
+                output=output, command=shlex.join(command),
+                identity=formula == IDENTITY and degrees == {"P": 1})
 
 
-def reports():
-    return [report(*args) for args in examples()]
+def reports(*, output="source"):
+    return [report(*args, output=output) for args in examples()]
 
 
 def main():
@@ -36,6 +49,8 @@ def main():
     parser.add_argument("formula", nargs="?", help="формула в кавычках, без неё выполняются примеры")
     parser.add_argument("--operator", action="append", default=[], metavar="P=D",
                         help="верхняя граница степени, можно указать несколько операторов")
+    parser.add_argument("--output", choices=("source", "coefficients"), default="source",
+                        help="вернуть ответ через значения операторов или их коэффициенты")
     parser.add_argument("--dimension", type=int, default=1, help="размерность единичного куба")
     parser.add_argument("--integers", default="", help="имена целых переменных через запятую")
     parser.add_argument("--demo", action="store_true", help="показать ход исключения коэффициентов")
@@ -45,7 +60,7 @@ def main():
         if args.formula is None:
             if args.operator or args.integers or args.dimension != 1:
                 parser.error("Укажите формулу для заданных параметров.")
-            results = reports()
+            results = reports(output=args.output)
         else:
             degrees = {}
             for spec in args.operator:
@@ -54,7 +69,7 @@ def main():
                     parser.error("Для каждого оператора укажите одну границу степени, например P=1.")
                 degrees[name] = int(degree)
             results = [report("Локальные операторы", args.formula, degrees,
-                              args.integers, args.dimension)]
+                              args.integers, args.dimension, output=args.output)]
         for item in results:
             print(item["title"])
             print(item["question"])
@@ -62,7 +77,6 @@ def main():
             if args.demo:
                 print(functions.demonstration(data))
             else:
-                print(data["formula"])
                 print(data["result"])
             print()
         if args.html:

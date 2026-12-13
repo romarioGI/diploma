@@ -1,9 +1,26 @@
 <section id="{{ anchor|default('answer') }}" class="answer">
   <div class="tag">Определимые функции на [0, 1]<sup>{{ data.dimension }}</sup></div>
+  {% if item.get('output') %}
+  <p>{{ 'Ответ на исходном языке' if item.output == 'source' else 'Ответ через коэффициенты' }}</p>
+  {% else %}
   <p>{{ data.formula }}</p>
+  {% endif %}
   <code>{{ data.result }}</code>
   {% if data.integers %}<p>Целые переменные · {{ data.integers|join(', ') }}</p>{% endif %}
 </section>
+{% if item.get('output') %}
+<article>
+  <h2>Переход к коэффициентам</h2>
+  <p><code>{{ data.formula }}</code></p>
+  {% if item.identity %}
+  <p>У аффинного оператора P(f) = P_0 + P_1·f. Подстановка постоянных функций
+  даёт P_0 = P(0) и P_1 = P(1) − P(0). Поэтому для тождества достаточно
+  проверить P(0) = 0 и P(1) = 1 в каждой точке куба.</p>
+  <p class="note">Запись <code>not many1(…)</code> означает, что нет ни одной точки, где условие в скобках выполнено.</p>
+  {% endif %}
+  <details><summary>Повторить вычисление</summary><code>{{ item.command }}</code></details>
+</article>
+{% endif %}
 {% for step in data.steps %}
 <article>
   <div class="tag">Шаг {{ loop.index }} / {{ loop.length }} · {{ step.sort }}</div>

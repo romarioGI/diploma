@@ -12,6 +12,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 import uvicorn
 
+from .application import TABLE_EXAMPLES
+
 MAX_BYTES = 16_384
 TIMEOUT = 20
 WORKERS = BoundedSemaphore(2)
@@ -23,7 +25,8 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 def html(result=None, *, live=False, params=None, error=None, gallery=None):
-    return TEMPLATE.render(data=result, live=live, params=params or {}, error=error, gallery=gallery)
+    return TEMPLATE.render(data=result, live=live, params=params or {}, error=error, gallery=gallery,
+                           table_examples=TABLE_EXAMPLES)
 
 
 def _calculate(params):

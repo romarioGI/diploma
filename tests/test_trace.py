@@ -28,6 +28,21 @@ class TraceTests(unittest.TestCase):
                     actual = list(zip(*(row["signs"] for row in rows)))
                     self.assertEqual(len(frame["columns"]), len(actual))
                     self.assertEqual(actual, list(realizable_signs(polys)))
+                    # Check the precise transfer of old signs through each split,
+                    # including shared roots, where no columns may be inserted.
+                    previous = branch["frames"][i-2] if i > 1 else None
+                    old_count = len(previous["columns"]) if previous else 1
+                    inherited = list(range(old_count))
+                    for split in frame["splits"]:
+                        old, new = split["interval"], split["point"]
+                        self.assertEqual((old % 2, new % 2), (0, 1))
+                        self.assertEqual(inherited[new-1], old)
+                        self.assertEqual(rows[-1]["signs"][new], 0)
+                        inherited[new:new] = [old, old]
+                    self.assertEqual(len(inherited), len(actual))
+                    if previous:
+                        for prior, row in zip(previous["rows"], rows[:-1], strict=True):
+                            self.assertEqual([prior["signs"][j] for j in inherited], row["signs"])
             self.assertEqual(len(branch["truth"]), len(actual))
             fold = all if step["quantifier"] == "forall" else any
             self.assertEqual(fold(branch["truth"]), branch["result"])

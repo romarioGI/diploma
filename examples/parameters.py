@@ -1,4 +1,4 @@
-"""Sharp observation bounds, symbolic convergence and exact sums in chapter 5."""
+"""Sharp observation bounds, symbolic convergence and exact sums of series."""
 from sympy import I, Rational, expand_complex, re
 
 from tarski import convergence_locus, reconstruct, reconstruct_pair, reconstruct_quadratic, solve

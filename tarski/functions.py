@@ -358,14 +358,14 @@ class _Problem:
                     answers.append(branch)
         return combine("or", answers)
 
-    def show(self, body):
+    def show(self, body, *, render_event=render):
         used = _symbols(body)
         terms = {}
         for obs, tag in self.tags.items():
             if tag not in used:
                 continue
             name = "vol" + str(obs.index) if obs.index > 0 else "many" + str(-obs.index)
-            terms[str(tag)] = f"{name}({render(obs.event)})"
+            terms[str(tag)] = f"{name}({render_event(obs.event)})"
         result = render(body)
         # A cardinal observation is Boolean and occurs only as a sign test.
         def replace(m):
@@ -393,7 +393,7 @@ def _integers(value):
     return set(map(sp.Symbol, names))
 
 
-def _solve(formula, dimension, integers, trace):
+def _solve(formula, dimension, integers, trace, *, render_event=render):
     if type(dimension) is not int or dimension < 1:
         raise ValueError("Размерность должна быть положительным целым числом.")
     if not isinstance(formula, str):
@@ -403,7 +403,7 @@ def _solve(formula, dimension, integers, trace):
     prefix, body = problem.read(formula)
     if problem.extended:
         from .euler import solve
-        result = solve(problem, prefix, body)
+        result = solve(problem, prefix, body, render_event=render_event)
     else:
         for kind, x in reversed(prefix):
             start = problem.steps
@@ -420,7 +420,7 @@ def _solve(formula, dimension, integers, trace):
                 problem.current["result"] = (intermediate if len(intermediate) <= 20_000 else
                     f"Различных многочленов после шага — {len(set(polynomials(body)))}")
                 problem.frames.append(problem.current)
-        result = problem.show(_linear_intervals(body))
+        result = problem.show(_linear_intervals(body), render_event=render_event)
     return dict(mode="functions", formula=formula, result=result, dimension=dimension,
                 steps=problem.frames, euler=problem.extended, integers=sorted(map(str, names)))
 

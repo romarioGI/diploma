@@ -7,7 +7,8 @@
 'functions':'Кванторы по функциям', 'partition':'Разбиение квадрата',
 'orbit':'Две частоты одного времени', 'phase':'Алгебраические фазы'
 }.get(mode, 'Корни и знаки' if data and 'chain' in data else 'Таблицы знаков') %}
-{% if gallery %}{% set title = 'От таблиц знаков к кванторам по операторам' %}{% endif %}
+{% set operators_only = gallery and gallery|selectattr('output', 'defined')|list|length == gallery|length %}
+{% if gallery %}{% set title = 'Локальные полиномиальные операторы' if operators_only else 'От таблиц знаков к кванторам по операторам' %}{% endif %}
 <title>{{ title }} · Алгоритм Тарского</title>
 <style>
 :root{color-scheme:light;--ink:#172e42;--soft:#51677a;--line:#d6e0e5;--sea:#096555;--mint:#e2f5ee}
@@ -44,7 +45,22 @@ td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:
 tr.new td:first-child{box-shadow:inset 4px 0 var(--sea);background:var(--mint)}td:nth-child(odd):not(:first-child){background-color:#f5f8fa}
 .pos{color:#006855}.neg{color:#a6361f}.zero{color:#5741b8;font-weight:700}
 td.hit{background:var(--mint)!important;color:var(--sea);font-weight:bold}td.miss{color:#637585}nav{margin:.85rem 0;gap:0}nav>*{margin:.15rem .6rem .15rem 0}
-.frame .note{margin-top:.6rem}p,li{overflow-wrap:anywhere}.matrix{max-width:max-content}a{color:var(--sea)}
+.frame .note{margin-top:.6rem}p,li,h2,h3{overflow-wrap:anywhere}.matrix{max-width:max-content}a{color:var(--sea)}
+.answer a{color:#9cf4d5}.answer a:hover{color:white}
+.branch summary{line-height:2}.verdict,.count{margin-left:.75rem;white-space:nowrap;font-size:.88rem}
+.count{font-weight:400;color:var(--soft)}.cuts{border-left:3px solid #d88a22;padding:.2rem .85rem}
+.cuts p{margin:0}.fresh-label{color:#864000;font-weight:bold}.marker{color:#864000}
+.axis-key{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin-top:1rem;font-size:.85rem;color:var(--soft)}
+th.axis{padding:.75rem 0 .45rem}.axis span{display:block;position:relative;margin:0 0 .75rem;min-width:3rem;height:3px;background:#8396a4}
+.axis.interval{min-width:5.7rem}.axis.point span:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+width:9px;height:9px;border-radius:50%;background:#40576a;border:2px solid #edf3f6}
+.axis.solution.interval span,.axis.solution.point span:after{background:var(--sea)}
+.axis.solution{color:var(--sea);background:#d6f1e7}.axis.solution.interval span{height:5px;margin-bottom:calc(.75rem - 1px)}
+.axis.fresh span:after{outline:2px solid #b96808}thead th:first-child{z-index:1}
+.axis.solution.interval+.point span,.axis.point:has(+.solution.interval) span{
+background:linear-gradient(to right,var(--before,#8396a4) 50%,var(--after,#8396a4) 50%)}
+.axis.solution.interval+.point span{--before:var(--sea)}.axis.point:has(+.solution.interval) span{--after:var(--sea)}
+.decision{margin:0}.decision code{font-weight:bold;color:var(--sea)}
 @media(max-width:600px){main{margin-top:1rem}.tab,button,.move{font-size:.91rem;padding:.55rem .65rem}th,td{padding:.6rem}td:first-child{max-width:40vw;white-space:normal}}
 @media print{.controls,nav,.toggle{display:none}.frame{display:block;break-inside:avoid}.answer,.answer code{background:white;color:black}}
 .locus{display:flex;align-items:center;gap:1.6rem;flex-wrap:wrap;border-top:1px solid var(--line);padding:.8rem 0}
@@ -122,7 +138,19 @@ header{gap:0;margin-bottom:.75rem}.controls{display:grid;grid-template-columns:r
 <section id="topics">
 <div class="tag">Р. А. Гибадулин · 2026</div>
 <h2>Алгоритм Тарского и его обобщения</h2>
-<p>Примеры рассчитаны программой на Python. Переходите по ссылкам, листайте кадры таблиц и раскрывайте подробности. Для своих формул запустите <code>python -m tarski --serve</code>. Примеры с операторами доступны через <code>python -m examples.operators</code> и <code>python -m examples.responses --help</code>.</p>
+{% if operators_only %}
+<p>Во входной формуле у каждого оператора есть граница степени. Шаги расчёта показаны через коэффициенты.
+Чтобы изменить формулу или степень, раскройте команду «Повторить вычисление» и добавьте <code>--html report.html</code> для сохранения отчёта.</p>
+{% else %}
+<p>Число вычислений в файле — {{ gallery|length }}. Раскрывайте ветви и листайте кадры таблиц.</p>
+<details><summary>Как изменить входные данные и получить новый отчёт</summary>
+<p>В каталоге проекта запустите <code>python -m tarski --serve</code>. Откройте <code>http://127.0.0.1:8765/</code>.
+На вкладке «Кванторы» выберите пример или измените формулу и нажмите «Показать решение».
+Кнопка «Сохранить HTML» заново вычислит ответ и запишет все кадры в автономный файл.</p>
+<p>Для локальных операторов используйте <code>python -m examples.operators --help</code>,
+для трёх откликов — <code>python -m examples.responses --help</code>. Команды для повторного расчёта приведены под примерами.</p>
+</details>
+{% endif %}
 <ol>{% for item in gallery %}<li><a href="#ex{{ loop.index }}">{{ item.title }}</a></li>{% endfor %}</ol>
 </section>
 {% endif %}
@@ -217,7 +245,13 @@ header{gap:0;margin-bottom:.75rem}.controls{display:grid;grid-template-columns:r
 </article>
 {% elif data and 'formula' in data %}
 <section class="answer" id="{{ anchor }}"><p>{{ data.formula }}</p>
-<div class="tag">Результат · {{ {'acf0':'ACF₀','real':'ℝ · ряды','rcf':'RCF'}[data.field] }}</div><code>{{ data.result }}</code></section>
+<div class="tag">Результат · {{ {'acf0':'ACF₀','real':'ℝ · ряды','rcf':'RCF'}[data.field] }}</div><code>{{ data.result }}</code>
+{% if live %}<a href="#inputs">Изменить формулу</a>{% endif %}
+{% if gallery and data.formula in table_examples %}
+{% for other in gallery if other.data.get('formula') in table_examples and other.data.formula!=data.formula %}
+<a href="#ex{{ gallery.index(other)+1 }}">Сравнить с {{ other.data.formula }}</a>
+{% endfor %}
+{% endif %}</section>
 {% if 'reduction' in data %}
 <article><div class="tag">От ряда к таблице</div><h2>Переход к многочленам</h2>
 {% for shift in data.shifts %}<p>{{ shift }}</p>{% endfor %}
@@ -248,39 +282,7 @@ header{gap:0;margin-bottom:.75rem}.controls{display:grid;grid-template-columns:r
 {% if data.charts %}<p class="note">Число решений в таблице относится к новой координате. Одной фазе могут соответствовать бесконечно многие значения исходной переменной.</p>{% endif %}
 </article>
 {% endif %}
-{% for step in data.steps %}
-{% set stepid=loop.index %}
-<article><div class="tag">Шаг {{ stepid }} / {{ loop.length }} · {{ 'Изоляция корней' if step.method=='isolate' else 'Насыщение' }}</div>
-<h2>{{ '∃' if step.quantifier=='exists' else '∀' }}{{ step.variable }} ({{ step.body }})</h2>
-<p>После исключения <code>{{ step.variable }}</code> получаем <code>{{ step.result }}</code></p>
-{% if step.branches|length>1 %}<p class="muted">Каждая таблица верна при указанных предположениях. Не все их сочетания проверены на совместимость.</p>{% endif %}
-{% for branch in step.branches %}
-{% set key=(anchor if gallery else '')~'s'~stepid~'b'~loop.index %}
-<details {{ 'open' if loop.first else '' }}><summary>{{ 'Вся прямая' if branch.condition=='true' else 'При ' ~ branch.condition }} · {{ 'истина' if branch.result else 'ложь' }}</summary>
-{% for frame in branch.frames %}
-{% set id=key~'f' %}
-<input type="radio" name="{{ key }}" class="toggle" id="{{ id }}{{ loop.index }}" aria-label="Кадр {{ loop.index }}" {{ 'checked' if loop.first else '' }}>
-<div class="frame">
-{% if loop.length>1 %}
-<nav><b>Кадр {{ loop.index }} / {{ loop.length }}</b>
-{% if not loop.first %}<label class="move back" for="{{ id }}{{ loop.index-1 }}">← Назад</label>{% endif %}
-{% if not loop.last %}<label class="move" for="{{ id }}{{ loop.index+1 }}">Далее →</label>
-<label class="move back" for="{{ id }}{{ loop.length }}">Итог</label>{% else %}
-<label class="move back" for="{{ id }}1">С начала</label>{% endif %}</nav>
-{% endif %}
-{% if step.method=='table' and frame.rows %}<h3><code>{{ frame.rows[-1].polynomial }}</code> · {{ frame.rows[-1].source }}</h3>{% endif %}
-<p class="note">{{ frame.note }}</p>
-{% set final=loop.last %}
-<div class="scroll"><table><thead><tr><th>Многочлен</th>{% for col in frame.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
-<tbody>{% for row in frame.rows %}<tr {{ 'class=new' if loop.last and step.method=='table' else '' }}><td>{{ row.polynomial }}</td>{% for s in row.signs %}{{ sign(s) }}{% endfor %}</tr>{% endfor %}
-{% if final %}<tr><td>Тело</td>{% for truth in branch.truth %}<td class="{{ 'hit' if truth else 'miss' }}">{{ 'да' if truth else 'нет' }}</td>{% endfor %}</tr>{% endif %}
-</tbody></table></div>
-{% if step.method=='isolate' %}{% for row in frame.rows %}<p class="note">{{ row.polynomial }} · {{ row.source }}</p>{% endfor %}{% endif %}
-{% if final %}<p>Число решений показанного тела при этих предположениях — <b>{{ 'бесконечно много' if branch.solutions=='infinite' else branch.solutions }}</b>.</p>
-<p class="note">{{ 'Для ∃ достаточно одного «да».' if step.quantifier=='exists' else 'Для ∀ нужно «да» во всех столбцах.' }}</p>{% endif %}
-</div>
-{% endfor %}</details>{% endfor %}</article>
-{% endfor %}
+{% include 'signs.jinja' %}
 {% if data.notes %}<section><h2>Преобразования формулы</h2>{% for note in data.notes %}<p>{{ note }}</p>{% endfor %}</section>{% endif %}
 {% elif data %}
 <section class="answer" id="{{ anchor }}"><p>p = {{ data.p }} &nbsp; · &nbsp; q = {{ data.q }} &nbsp; · &nbsp; {{ data.variable }} ∈ ({{ data.left | replace("oo","∞") }}, {{ data.right | replace("oo","∞") }})</p>

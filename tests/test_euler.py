@@ -1,4 +1,4 @@
-"""Numerical and logical boundary cases from chapter 7."""
+"""Numerical and logical boundary cases for the Euler characteristic."""
 from fractions import Fraction
 from itertools import product
 import re
