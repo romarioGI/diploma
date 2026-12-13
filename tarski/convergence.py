@@ -22,6 +22,10 @@ def _on_circle(f: Poly) -> bool:
     return Poly(r, c, domain=QQ).count_roots(-1, 1) == m
 
 
+class MixedRadii(ValueError):
+    """The rational split is unavailable. A Hankel test may still apply."""
+
+
 def _bad_factor(f: Poly) -> bool:
     """Classify an entire irreducible factor, refusing mixed root radii."""
     error = "У неприводимого множителя смешанные радиусы корней относительно единичной окружности."
@@ -29,13 +33,13 @@ def _bad_factor(f: Poly) -> bool:
     if abs(f.TC()) == abs(f.LC()):
         if _on_circle(f):
             return True
-        raise ValueError(error)
+        raise MixedRadii(error)
     inside = abs(f.TC()) < abs(f.LC())
     candidate = Poly.from_list(f.all_coeffs()[::-1], f.gen, domain=QQ) if inside else f
     try:
         _check_poles(candidate)
     except ValueError as exc:
-        raise ValueError(error) from exc
+        raise MixedRadii(error) from exc
     return bool(inside)
 
 

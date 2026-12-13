@@ -4,7 +4,7 @@ import re
 
 from .algebra import (
     SIGNS, RELATION, Inconsistent, LimitExceeded, Split, consistent_signs, linear_bound, number_sign,
-    primitive, univariate,
+    factors, primitive, univariate,
 )
 from .syntax import Atom, Formula, Logic, Quantifier, parse, render
 from .table import Table
@@ -71,6 +71,13 @@ def combine(op, args, *, ordered=True) -> Formula:
     parts = [Atom(p, RELATION[frozenset(s)]) for p, s in constraints.items()] + list(other)
     if not parts:
         return neutral
+    # Absorption after merging signs. For example, an axis phase may
+    # contribute y=0 already covered by another branch of the projection.
+    if other:
+        dual = "or" if conjunction else "and"
+        known = set(parts)
+        parts = [f for f in parts if not (isinstance(f, Logic) and f.op == dual
+                                         and any(a in known for a in f.args))]
     return parts[0] if len(parts) == 1 else Logic(op, tuple(parts))
 
 
@@ -116,30 +123,57 @@ def evaluate(f, signs) -> bool:
 
 
 def _linear_intervals(formula):
-    """Merge adjacent true cells of a univariate answer with rational cuts."""
+    """Merge true cells when all real cuts of a univariate formula are rational."""
     polys = set(polynomials(formula))
     if not 2 <= len(polys) <= 128:
         return formula
-    bounds = {p: linear_bound(p) for p in polys}
-    if None in bounds.values() or len({x for x, _ in bounds.values()}) != 1:
+    names = set().union(*(p.free_symbols for p in polys))
+    if len(names) != 1:
         return formula
-    # linear_bound requires positive leading coefficient. A row is negative
-    # before its cut, zero at the cut, and positive after it.
-    rows = sorted(polys, key=lambda p: bounds[p][1])
-    if len({bounds[p][1] for p in rows}) != len(rows):
+    x, = names
+    # Keep the sign of each irreducible factor, including multiplicity.
+    # An irreducible nonlinear factor without real roots has constant sign.
+    cuts, rows = {}, {}
+    for p in polys:
+        if p.as_poly(x).degree() > 32:
+            return formula
+        sign, fs = factors(p)
+        changes = []
+        for f, m in fs:
+            bound = linear_bound(f)
+            if bound is None:
+                polynomial = f.as_poly(x)
+                if polynomial.count_roots():
+                    return formula
+                sign *= number_sign(polynomial.TC())**m
+            else:
+                cuts[bound[1]] = f
+                changes.append((bound[1], m))
+        rows[p] = sign, changes
+    if len(cuts) > 128:
         return formula
-    end = 2 * len(rows)
+    indices = {r: 2*j+1 for j, r in enumerate(sorted(cuts))}
+    edges = [cuts[r] for r in indices]
+    end = 2 * len(edges)
+
+    def cell_sign(p, i):
+        sign, changes = rows[p]
+        for r, m in changes:
+            if i == indices[r]:
+                return 0
+            if i < indices[r] and m % 2:
+                sign = -sign
+        return sign
+
     parts, start = [], None
     for i in range(end + 2):
-        hit = i <= end and evaluate(formula, {
-            p: (-1 if i < 2*j+1 else 0 if i == 2*j+1 else 1)
-            for j, p in enumerate(rows)})
+        hit = i <= end and evaluate(formula, {p: cell_sign(p, i) for p in polys})
         if hit and start is None:
             start = i
         if not hit and start is not None:
             last = i - 1
-            left = True if start == 0 else Atom(rows[(start-1)//2], ">=" if start % 2 else ">")
-            right = True if last == end else Atom(rows[last//2], "<=" if last % 2 else "<")
+            left = True if start == 0 else Atom(edges[(start-1)//2], ">=" if start % 2 else ">")
+            right = True if last == end else Atom(edges[last//2], "<=" if last % 2 else "<")
             parts.append(combine("and", (left, right)))
             start = None
     return combine("or", parts)

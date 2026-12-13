@@ -208,7 +208,7 @@ def _grammar(analytic=False):
         lambda t: Quantifier(t[0], sp.Symbol(t[1]), _as_formula(t[2])))
     primary = variable
     if analytic:
-        from .series import make_function, sum_predicate
+        from .series import make_function, sum_predicate, power_predicate
         comma = pp.Suppress(",")
         coeffs = (pp.Suppress("[") + pp.Group(expr + pp.ZeroOrMore(comma + expr))
                   + pp.Suppress("]"))
@@ -217,6 +217,10 @@ def _grammar(analytic=False):
         paired = (pp.Keyword("sum_is") + lp + expr + comma + coeffs + comma + coeffs
                   + comma + coeffs + comma + expr + rp)
 
+        series = (pp.Keyword("power_converges") + lp + expr + comma + coeffs + comma + coeffs + rp
+                  | pp.Keyword("power_sum") + lp + expr + comma + coeffs + comma + coeffs
+                  + comma + expr + rp)
+
         def function(t):
             args = []
             for part in t[1:]:
@@ -224,13 +228,15 @@ def _grammar(analytic=False):
                     args.append(tuple(_as_term(c).value for c in part))
                 else:
                     args.append(_as_term(part).value)
+            if t[0] in ("power_sum", "power_converges"):
+                return power_predicate(t[0], args)
             if t[0] == "sum_is":
                 return sum_predicate(*args)
             value = make_function(t[0], args)
             if t[0] == "converges":
                 return Atom(value, "=")
             return _Term(value, 1, 0)
-        primary = (paired | call).set_parse_action(function) | variable
+        primary = (series | paired | call).set_parse_action(function) | variable
     atom = scope | (lp + expr + rp) | truth | number | primary
     plusminus = pp.Regex(r"-(?!>)|[+−]").set_parse_action(lambda t: _NORMAL.get(t[0], t[0]))
     power = (atom + pp.Opt(tokens("^") + signed)).set_parse_action(_fold)

@@ -116,9 +116,9 @@ class RealProjectionTests(TestCase):
 
     def test_invalid_inputs_cannot_masquerade_as_false(self):
         for text in ["exists x. converges(x,[1],[2],[0])", "converges(x,[1],[1])",
-                     "exists a. converges(0,[a],[1],[1,-1])",
-                     "exists a. exists x. converges(x,[a],[1],[1,-1])",
-                     "exists a. sum_is(0,[1],[a],[1,-1],0)",
+                     "exists a. converges(0,[a],[1],[a,-1])",
+                     "exists a. exists x. converges(x,[x],[1],[1,-1])",
+                     "exists a. sum_is(0,[1],[sin(a)],[1,-1],0)",
                      "exists x. sum_is(x,[1],[0],[1],cos(x))",
                      "exists x. sum_is(x,[1],[0],[1],x)",
                      "exists x. sum_is(x,[1],[0],[0],a)",

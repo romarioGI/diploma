@@ -10,12 +10,18 @@ from functools import lru_cache
 import sympy as sp
 
 from .algebra import LimitExceeded
-from .convergence import convergence_locus, phase_polynomial, regular_parts
+from .convergence import MixedRadii, convergence_locus, phase_polynomial, regular_parts
 from .generating import fourier_parts, validated
 from .syntax import Atom, Logic, Quantifier, pretty
+from . import parametric as param
 
 # Uninterpreted calls prevent floating-point evaluation and preserve arguments.
-_CALL = {name: sp.Function(name) for name in ("sin", "cos", "fcos", "fsin", "exp", "taylor", "converges")}
+_CALL = {name: sp.Function(name) for name in (
+    "sin", "cos", "fcos", "fsin", "exp", "taylor", "converges",
+    "paired", "sum_is", "power_sum", "power_converges",
+)}
+_PAIRED = (_CALL["paired"], _CALL["sum_is"])
+_POWER = (_CALL["power_sum"], _CALL["power_converges"])
 _MAX_ORDER = 64
 _MAX_COPIES = 128
 
@@ -33,9 +39,16 @@ def make_function(name, args):
     if name == "converges":
         if len(args) != 4:
             raise ValueError("Используйте converges(x,[Pa],[Pb],[Q]).")
-        if any(not c.is_Rational for seq in args[1:] for c in seq):
-            raise ValueError("Коэффициенты ряда должны быть рациональными числами.")
-        return _CALL[name](arg, *(sp.Tuple(*a) for a in args[1:]))
+        param.validate_lists(*args[1:])
+        seqs = [sp.Tuple(*a) for a in args[1:]]
+        if any(s.free_symbols for s in seqs):
+            return _CALL["paired"](arg, *seqs)
+        test = _CALL[name](arg, *seqs)
+        try:
+            _locus_data(test)
+        except MixedRadii:
+            return _CALL["paired"](arg, *seqs)
+        return test
     if name in ("sin", "cos", "exp"):
         if len(args) != 1:
             raise ValueError(f"{name} принимает один аргумент.")
@@ -66,6 +79,8 @@ def sum_predicate(angle, a, b, q, target):
     if target.has(sp.Function):
         raise ValueError("Последний аргумент sum_is должен быть многочленом.")
     test = make_function("converges", (angle, a, b, q))
+    if test.func == _CALL["paired"]:
+        return Atom(_CALL["sum_is"](*test.args, target), "=")
     # On a convergent phase the two principal parts cancel coefficient by
     # coefficient. Evaluate just the regular remainder, even at a pole of Q.
     pa, pb, out = regular_parts(a, b, q)
@@ -74,6 +89,19 @@ def sum_predicate(angle, a, b, q, target):
         if any(numerator):
             value += make_function(name, (angle, numerator, out))
     return Logic("and", (Atom(test, "="), Atom(value, "=")))
+
+
+def power_predicate(name, args):
+    x, p, q, *target = args
+    param.validate_lists(p, q)
+    if x.has(sp.Function) or any(t.has(sp.Function) for t in target):
+        raise ValueError("Для степенного ряда нужны полиномиальные аргументы.")
+    if x.free_symbols:
+        degree = sp.Poly(x, *x.free_symbols).total_degree()
+        k = max(len(p)-1, 2*(len(q)-1), 1)
+        if degree*k > 4096 or comb(len(sp.Add.make_args(x)) + k - 1, k) > 100_000:
+            raise LimitExceeded("Слишком большой аргумент степенного ряда.")
+    return Atom(_CALL[name](x, sp.Tuple(*p), sp.Tuple(*q), *target), "=")
 
 
 def _atoms(node, x=None):
@@ -100,10 +128,12 @@ class Coordinate:
 def _usage(node, x):
     phases, raw = [], False
     for p in _atoms(node, x):
-        calls = [f for f in _functions(p) if f.func != _CALL["taylor"]]
+        calls = [f for f in _functions(p) if f.func not in (*_POWER, _CALL["taylor"])]
         # Distinct dummy values keep products like x*sin(x) visible.
         raw |= x in p.xreplace({f: sp.Dummy() for f in calls}).free_symbols
         for f in calls:
+            if f.func in _PAIRED:
+                raw |= any(x in t.free_symbols for t in f.args[1:])
             if x in f.args[0].free_symbols:
                 phases.append((f, f.args[0].coeff(x)))
     return phases, raw
@@ -187,6 +217,8 @@ def _harmonic(coordinate, k):
 
 def _value(f, env):
     arg, *coeffs = f.args
+    if f.func in _PAIRED:
+        coeffs = coeffs[:3]
     c, s, e = sp.S.One, sp.S.Zero, sp.S.One
     order = 0
     for x in sorted(arg.free_symbols, key=str):
@@ -202,7 +234,7 @@ def _value(f, env):
         else:
             a, b = _harmonic(coord, k)
             c, s = c*a - s*b, c*b + s*a
-    if f.func == _CALL["converges"]:
+    if f.func in (*_PAIRED, _CALL["converges"]):
         return c, s
     if not coeffs:
         return {"exp": e, "sin": s, "cos": c}[f.func.__name__]
@@ -288,6 +320,11 @@ def _locus_info(f):
 
 
 def _atom(node, env):
+    if node.poly.func in _POWER:
+        return param.power_graph(*node.poly.args)
+    if node.poly.func in _PAIRED:
+        c, s = _value(node.poly, env)
+        return param.substitute(param.paired_graph(*node.poly.args[1:]), c, s, _clear)
     if node.poly.func == _CALL["converges"]:
         return _convergence_test(node.poly, env)
     calls = _functions(node.poly)
@@ -360,6 +397,15 @@ def reduce_real(tree, trace=True):
         copies += 1
         if copies > _MAX_COPIES:
             raise LimitExceeded("Слишком много копий формулы при разбиении на карты.")
+        if isinstance(node.body, Atom) and node.body.poly.func in _PAIRED:
+            f = node.body.poly
+            if f.args[0].free_symbols == {x}:
+                geo = param.geometric(*f.args[1:4])
+                if geo:
+                    if trace:
+                        shifts.append(f"Для {node.kind} {x} взят точный образ суммы по всей окружности. "
+                                      "Проверка условий сходимости входит в результат.")
+                    return geo.image(node.kind, f.args[4] if len(f.args) == 5 else None)
         kind = coord.kind
         phase = pretty(coord.scale * x)
         choice = "or" if node.kind == "exists" else "and"
@@ -391,6 +437,11 @@ def reduce_real(tree, trace=True):
     result = visit(tree, {})
     loci = []
     if trace:
-        loci = [_locus_info(f) for f in dict.fromkeys(_atoms(tree))
-                if f.func == _CALL["converges"]]
+        for f in dict.fromkeys(_atoms(tree)):
+            if f.func == _CALL["converges"]:
+                loci.append(_locus_info(f))
+            elif f.func in _PAIRED:
+                loci.append(param.describe(f.args, power=False))
+            elif f.func in _POWER:
+                loci.append(param.describe(f.args, power=True))
     return result, charts, loci, shifts

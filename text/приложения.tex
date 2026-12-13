@@ -68,7 +68,7 @@ python -m tarski --field real 'exists x. taylor(x,[1],[1,-1/2])=a'
 \subsection*{Сходимость и проекция на параметр}
 \begin{verbatim}
 python -m tarski --field real --html phases.html \
-  'exists x. sum_is(x,[0,1,0,-1],[0,0,2,-1],[2,-1,-2,1],a'
+  'exists x. sum_is(x,[0,1,0,-1],[0,0,2,-1],[2,-1,-2,1],a)'
 python -m examples.series
 \end{verbatim}
 Предикат принимает фазу, два числителя, общий знаменатель
@@ -89,3 +89,53 @@ print(r["result"])
 \end{verbatim}
 Последний ответ равносилен $1/4<a\le1$ при доказанных
 в подразделе~\ref{sec:image} предпосылках о функции $h$.
+
+\clearpage
+\section*{Приложение В. Ряды с переменными коэффициентами}
+\addcontentsline{toc}{section}{Приложение В. Ряды с переменными коэффициентами}
+
+\subsection*{Фазы сходимости}
+Воспроизведём пример~\eqref{eq:changing-domain}. Сначала запишем обе
+производящие функции с общим знаменателем
+\[
+ A(z)=z+(r^2-4)\frac{rz}{1-rz}
+   =\frac{(1+r(r^2-4))z-rz^2}{1-rz},\qquad
+ B(z)=\frac{rz}{1-rz}.
+\]
+\begin{verbatim}
+python -m tarski --field real --html regimes.html \
+  'exists x. converges(x,[0,1+r*(r^2-4),-r],[0,r],[1,-r])'
+python -m tarski --field real \
+  'exists x. sum_is(x,[0],[0,r],[1,-r],a)'
+\end{verbatim}
+В первом отчёте показаны все три области параметра $r$. Второй
+запрос находит область значений суммы синусного ряда, включая
+вырожденную ветвь при $r^2\ge1$.
+
+\subsection*{Степенной ряд в произвольной точке}
+\begin{verbatim}
+python -m tarski --field real \
+  'power_converges(1,[1,-a],[1,-1-b,b])'
+python -m tarski --field real \
+  'exists x. power_sum(x,[1],[1,-r],y)'
+\end{verbatim}
+Первый ответ равносилен $a=1\land b^2<1$. Второй вычисляет множество
+значений геометрического ряда, когда допустимые $x$ ограничены
+только сходимостью.
+
+\subsection*{Восстановление по наблюдаемым членам}
+\begin{verbatim}
+from sympy import Rational as R
+from tarski import reconstruct_pair, reconstruct_quadratic
+
+p = reconstruct_pair([0]*5, [0,0,R(24,25),0,-R(336,625)], 0, 2)
+q = reconstruct_quadratic([(0,0), (0,0), (0,R(4,9)),
+                           (0,0), (0,-R(56,81))], 0, 2)
+assert p == q == ((0,), (1,), (1,0,-1))
+\end{verbatim}
+Первый вызов использует фазы $u=1$ и $u=(3+4i)/5$. Во втором
+пары задают коэффициенты при $1$ и $\sqrt2$ для фазы
+$u=(1+2i\sqrt2)/3$. Последние два аргумента в обоих случаях
+задают $m$ и $d$. Команда \texttt{python -m examples.parameters}
+воспроизводит также пример с четырьмя наблюдениями и проверяет
+равносильность ответа для~\eqref{eq:changing-domain} на всей прямой.

@@ -28,6 +28,28 @@ def calculate(params: dict, *, trace=True) -> dict:
     return method(p, q, x, **endpoints)
 
 
+def _family_lines(locus):
+    """Describe the same symbolic convergence cases as the HTML report."""
+    z = locus["symbol"]
+    if locus["method"] == "power":
+        yield f"Степенной ряд в точке {locus['phase']}"
+        yield f"F({z}) = {locus['generators'][0]}"
+    else:
+        label = ("Сходимость при смешанных радиусах" if locus["method"] == "mixed"
+                 else "Сходимость при изменении параметров")
+        yield f"{label} · θ = {locus['phase']}"
+        a, b = locus["generators"]
+        yield f"A({z}) = {a}    B({z}) = {b}"
+    if locus["variables"]:
+        name = "Параметр" if len(locus["variables"]) == 1 else "Параметры"
+        yield name + " ряда — " + ", ".join(locus["variables"])
+    yield locus["description"]
+    if locus.get("cases"):
+        yield "Условие на параметры    →    Фазы сходимости за период"
+        for case in locus["cases"]:
+            yield f"  {case['condition']}    →    {case['phases']}"
+
+
 def demonstration(data: dict) -> str:
     """Plain-text walk through each actual frame, also usable via a pipe."""
     lines = []
@@ -49,8 +71,11 @@ def demonstration(data: dict) -> str:
         if "reduction" in data:
             lines.extend(data["shifts"])
             for locus in data["loci"]:
-                count = "вся окружность" if locus["kind"] == "all" else locus["count"]
+                if locus["kind"] == "parametric":
+                    lines.extend(_family_lines(locus))
+                    continue
                 lines.append(f"A(z) = {locus['generators'][0]}    B(z) = {locus['generators'][1]}")
+                count = "вся окружность" if locus["kind"] == "all" else locus["count"]
                 lines.append(f"Фаза {locus['phase']}. Сходимость за период — {count}. "
                              f"g(t) = {locus['polynomial']}. Точка π — {'да' if locus['pole'] else 'нет'}.")
                 if "regular" in locus:
