@@ -1,5 +1,20 @@
-\renewcommand*{\contentsname}{Оглавление}
 \begingroup
-\linespread{0.95}\selectfont
+\renewcommand*{\contentsname}{Оглавление}
+\hypersetup{linktoc=all,linkcolor=black}
+\makeatletter
+\let\standardsectionentry\l@section
+\renewcommand*{\l@section}[2]{%
+  \begingroup
+  \renewcommand*{\numberline}[1]{Глава~##1.\enspace}%
+  \standardsectionentry{#1}{#2}%
+  \endgroup}
+\renewcommand*{\l@subsection}{\@dottedtocline{2}{1.5em}{2.8em}}
+\makeatother
+\newcommand*{\continuetoc}{%
+  \newpage
+  \linespread{1.08}\selectfont
+  \section*{Оглавление}}
+\linespread{1.30}\selectfont
+\pdfbookmark[1]{Оглавление}{contents}
 \tableofcontents
 \endgroup

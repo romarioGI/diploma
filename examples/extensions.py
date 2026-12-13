@@ -1,4 +1,4 @@
-"""Reproduce the thesis examples in a single, self-contained application report."""
+"""Reproduce the research examples in a single, self-contained application report."""
 import argparse
 from pathlib import Path
 
@@ -78,7 +78,7 @@ def run():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Собрать вычисления к главам диплома.")
+    parser = argparse.ArgumentParser(description="Собрать вычисления к главам работы.")
     parser.add_argument("--html", type=Path, help="единый автономный отчёт")
     args = parser.parse_args()
     reports = run()
