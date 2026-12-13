@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Таблицы знаков · Алгоритм Тарского</title>
+<style>
+:root{color-scheme:light;--ink:#172e42;--soft:#51677a;--line:#d6e0e5;--sea:#096555;--mint:#e2f5ee}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f4f7f8;font:16px/1.5 "DejaVu Sans",system-ui,sans-serif}
+main{width:min(1120px,94%);margin:2rem auto 5rem}header,nav,.inline,summary,.actions{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:1.6rem}h1,h2,h3,p{margin:0 0 .7rem}h1{font:500 clamp(1.7rem,4vw,2.6rem) Georgia,serif;letter-spacing:-.03em}
+h2{font-size:1.24rem}h3{font-size:1.02rem}small,.muted,.note{color:var(--soft);font-size:.92rem}
+.tag{color:var(--sea);font-size:.75rem;letter-spacing:.13em;text-transform:uppercase;font-weight:750}
+section,article,.controls{background:white;border:1px solid var(--line);border-radius:16px;padding:clamp(.85rem,2.5vw,1.7rem);margin:1rem 0}
+code,input,.formula,td:first-child{font-family:ui-monospace,Consolas,"DejaVu Sans Mono",monospace;overflow-wrap:anywhere}
+button,select,input,.move,.tab{border-radius:9px;padding:.65rem .9rem;border:1px solid #b7c8d2;background:white;font-size:1rem;color:inherit}
+input,select{display:block;width:100%;margin-top:.3rem;min-width:0}input:focus,select:focus,.toggle:focus-visible+label,.toggle:focus-visible+.frame nav{outline:3px solid #e39724}
+label{font-size:.91rem;font-weight:550}.wide{flex:4 1 270px}.narrow{flex:1 1 110px}.inline{align-items:flex-end;margin-bottom:1rem}
+button,.move,.tab,summary{cursor:pointer;font-weight:600}button,.move{color:white;background:var(--sea);border-color:var(--sea)}
+.secondary,.move.back,.tab{background:#eef4f7;color:var(--ink);border-color:transparent}.tab{display:inline-block;margin:0 .4rem .8rem 0}
+button:hover,.move:hover,.tab:hover{box-shadow:0 0 0 2px #77bfae}
+.toggle{position:absolute;height:1px;width:1px;opacity:0}
+form,.frame{display:none}#qe:checked~.qe,#roots:checked~.roots,.toggle:checked+.frame{display:block}
+.toggle:checked+.tab{background:var(--ink);color:white}.actions{margin-top:1rem}
+.answer{background:var(--ink);color:white}.answer .tag{color:#8ae0c4}.answer code{display:block;color:#9cf4d5;font-size:1.38rem;margin:.5rem 0}
+.error{background:#fff1e8;color:#8f2f17}details{border-top:1px solid var(--line);padding:.8rem 0}summary{display:list-item;overflow-wrap:anywhere}
+details[open]>summary{margin-bottom:1rem}.scroll{overflow:auto;margin:.9rem 0;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-spacing:0;font:1rem/1.4 ui-monospace,"DejaVu Sans Mono",monospace}th,td{padding:.68rem;text-align:center;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-family:"DejaVu Sans",system-ui,sans-serif;background:#edf3f6;font-size:.88rem}tr:last-child>*{border-bottom:none}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:#f6fafb;border-right:1px solid var(--line)}
+tr.new td:first-child{box-shadow:inset 4px 0 var(--sea);background:var(--mint)}td:nth-child(odd):not(:first-child){background-color:#f5f8fa}
+.pos{color:#006855}.neg{color:#a6361f}.zero{color:#5741b8;font-weight:700}
+td.hit{background:var(--mint)!important;color:var(--sea);font-weight:bold}td.miss{color:#637585}nav{margin:.85rem 0;gap:0}nav>*{margin:.15rem .6rem .15rem 0}
+.frame .note{margin-top:.6rem}p,li{overflow-wrap:anywhere}.matrix{max-width:max-content}a{color:var(--sea)}
+@media(max-width:600px){main{margin-top:1rem}.tab,button,.move{font-size:.91rem;padding:.55rem .65rem}th,td{padding:.6rem}td:first-child{max-width:40vw;white-space:normal}}
+@media print{.controls,nav,.toggle{display:none}.frame{display:block;break-inside:avoid}.answer,.answer code{background:white;color:black}}
+</style>
+<body><main>
+<header><div><div class="tag">Алгоритм Тарского</div><h1>Таблицы знаков</h1></div>
+<span class="muted">Рациональные коэффициенты</span></header>
+{% if live %}
+<div class="controls">
+{% set roots = params.get("mode") in ("sturm","compare") %}
+<input class="toggle" type="radio" name="tab" id="qe" {{ 'checked' if not roots else '' }}><label class="tab" for="qe">Кванторы</label>
+<input class="toggle" type="radio" name="tab" id="roots" {{ 'checked' if roots else '' }}><label class="tab" for="roots">Корни и знаки</label>
+<form class="qe" method="post" action="/#answer">
+<div class="inline"><label class="wide">Формула первого порядка
+<input name="formula" autocomplete="off" spellcheck="false" required value="{{ params.get('formula','exists x. x^2=a and x>1') }}"></label></div>
+<div class="inline"><label>Поле<select name="field"><option value="rcf">Вещественно замкнутое</option>
+<option value="acf0" {{ 'selected' if params.get('field')=='acf0' else '' }}>Алгебраически замкнутое · char 0</option></select></label>
+<label>Шаг без параметров в RCF<select name="method"><option value="table">Насыщение таблицы</option>
+<option value="isolate" {{ 'selected' if params.get('method')=='isolate' else '' }}>Изоляция и проверка по Штурму</option></select></label></div>
+<p class="muted">Допустимы ∃, ∀, and, or, not, → и ↔. Умножение записывается через *. Для ACF₀ выберите первый метод и используйте только = и !=. Алгоритм НОД включится автоматически.</p>
+<div class="actions"><button>Показать решение</button><button class="secondary" formaction="/export">Сохранить HTML</button></div>
+</form>
+<form class="roots" method="post" action="/#answer">
+<div class="inline">{% for key,title,value,wide in [('p','Многочлен p','(x^2-2)*(x-1)^2',true),('q','Вес q','x-1',true),('var','Переменная','x',false),('left','Левый конец','',false),('right','Правый конец','',false)] %}
+<label class="{{ 'wide' if wide else 'narrow' }}">{{ title }}<input name="{{ key }}" value="{{ params.get(key,value) }}" spellcheck="false" {{ 'required' if value else '' }}></label>{% endfor %}</div>
+<p class="muted">Границы не входят в интервал. Оставьте поле пустым для бесконечного конца. При q = 1 ответ равен числу различных корней.</p>
+<div class="inline"><label>Метод<select name="mode"><option value="compare">Штурм и Эрмит</option>
+<option value="sturm" {{ 'selected' if params.get('mode')=='sturm' else '' }}>Штурм</option></select></label>
+<button>Посчитать</button><button class="secondary" formaction="/export">Сохранить HTML</button></div>
+</form></div>
+{% endif %}
+{% macro sign(s) -%}
+<td class="{{ {-1:'neg',0:'zero',1:'pos'}[s] }}">{{ {-1:'−',0:'0',1:'+'}[s] }}</td>
+{%- endmacro %}
+{% macro chain(q) %}
+<div class="scroll"><table><thead><tr><th>Цепочка Штурма</th><th>Слева внутри</th><th>Справа внутри</th></tr></thead>
+<tbody>{% for poly in q.chain %}<tr><td>{{ poly }}</td>{{ sign(q.minus[loop.index0]) }}{{ sign(q.plus[loop.index0]) }}</tr>{% endfor %}
+<tr><td>Перемены знака</td><td>{{ q.variations_minus }}</td><td>{{ q.variations_plus }}</td></tr></tbody></table></div>
+<p>V(a+) − V(b−) = {{ q.variations_minus }} − {{ q.variations_plus }} = <b>{{ q.result }}</b></p>
+{% endmacro %}
+{% if error %}<section class="error" id="answer">{{ error }}</section>
+{% elif data and 'formula' in data %}
+<section class="answer" id="answer"><p>{{ data.formula }}</p>
+<div class="tag">Результат · {{ 'ACF₀' if data.field=='acf0' else 'RCF' }}</div><code>{{ data.result }}</code></section>
+{% for step in data.steps %}
+{% set stepid=loop.index %}
+<article><div class="tag">Шаг {{ stepid }} / {{ loop.length }} · {{ 'Изоляция корней' if step.method=='isolate' else 'Насыщение' }}</div>
+<h2>{{ '∃' if step.quantifier=='exists' else '∀' }}{{ step.variable }} ({{ step.body }})</h2>
+<p>После исключения <code>{{ step.variable }}</code> получаем <code>{{ step.result }}</code></p>
+{% if step.branches|length>1 %}<p class="muted">Каждая таблица верна при указанных предположениях. Не все их сочетания проверены на совместимость.</p>{% endif %}
+{% for branch in step.branches %}
+{% set key='s'~stepid~'b'~loop.index %}
+<details {{ 'open' if loop.first else '' }}><summary>{{ 'Вся прямая' if branch.condition=='true' else 'При ' ~ branch.condition }} · {{ 'истина' if branch.result else 'ложь' }}</summary>
+{% for frame in branch.frames %}
+{% set id=key~'f' %}
+<input type="radio" name="{{ key }}" class="toggle" id="{{ id }}{{ loop.index }}" aria-label="Кадр {{ loop.index }}" {{ 'checked' if loop.first else '' }}>
+<div class="frame">
+{% if loop.length>1 %}
+<nav><b>Кадр {{ loop.index }} / {{ loop.length }}</b>
+{% if not loop.first %}<label class="move back" for="{{ id }}{{ loop.index-1 }}">← Назад</label>{% endif %}
+{% if not loop.last %}<label class="move" for="{{ id }}{{ loop.index+1 }}">Далее →</label>
+<label class="move back" for="{{ id }}{{ loop.length }}">Итог</label>{% else %}
+<label class="move back" for="{{ id }}1">С начала</label>{% endif %}</nav>
+{% endif %}
+{% if step.method=='table' and frame.rows %}<h3><code>{{ frame.rows[-1].polynomial }}</code> · {{ frame.rows[-1].source }}</h3>{% endif %}
+<p class="note">{{ frame.note }}</p>
+{% set final=loop.last %}
+<div class="scroll"><table><thead><tr><th>Многочлен</th>{% for col in frame.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in frame.rows %}<tr {{ 'class=new' if loop.last and step.method=='table' else '' }}><td>{{ row.polynomial }}</td>{% for s in row.signs %}{{ sign(s) }}{% endfor %}</tr>{% endfor %}
+{% if final %}<tr><td>Тело</td>{% for truth in branch.truth %}<td class="{{ 'hit' if truth else 'miss' }}">{{ 'да' if truth else 'нет' }}</td>{% endfor %}</tr>{% endif %}
+</tbody></table></div>
+{% if step.method=='isolate' %}{% for row in frame.rows %}<p class="note">{{ row.polynomial }} · {{ row.source }}</p>{% endfor %}{% endif %}
+{% if final %}<p>Число решений показанного тела при этих предположениях — <b>{{ 'бесконечно много' if branch.solutions=='infinite' else branch.solutions }}</b>.</p>
+<p class="note">{{ 'Для ∃ достаточно одного «да».' if step.quantifier=='exists' else 'Для ∀ нужно «да» во всех столбцах.' }}</p>{% endif %}
+</div>
+{% endfor %}</details>{% endfor %}</article>
+{% endfor %}
+{% if data.notes %}<section><h2>Преобразования формулы</h2>{% for note in data.notes %}<p>{{ note }}</p>{% endfor %}</section>{% endif %}
+{% elif data %}
+<section class="answer" id="answer"><p>p = {{ data.p }} &nbsp; · &nbsp; q = {{ data.q }} &nbsp; · &nbsp; {{ data.variable }} ∈ ({{ data.left | replace("oo","∞") }}, {{ data.right | replace("oo","∞") }})</p>
+<div class="tag">Сумма знаков q по различным корням p</div><code>{{ data.result }}</code></section>
+{% if 'queries' in data %}
+<article><h2>Распределение знаков</h2>
+<p>q &lt; 0 &nbsp; <b>{{ data.counts.negative }}</b> &emsp; q = 0 &nbsp; <b>{{ data.counts.zero }}</b> &emsp; q &gt; 0 &nbsp; <b>{{ data.counts.positive }}</b></p>
+<p class="note">Вес 1 даёт общее число корней, q² — число ненулевых значений q. Их разность даёт число нулей. Полусумма и полуразность запросов с весами q² и q дают числа положительных и отрицательных значений.</p>
+{% if data.window %}<p>Для матриц используем w = <code>{{ data.window }}</code>. В интервале w &gt; 0. Для каждого веса усредняем сигнатуры после умножения веса на w и w².</p>{% endif %}
+{% for item in data.queries %}<details {{ 'open' if item.label=='q' else '' }}><summary>Вес {{ item.label }} · Штурм {{ item.sturm.result }} · Эрмит {{ item.hermite }}</summary>
+{{ chain(item.sturm) }}
+{% for form in item.forms %}
+<h3>Матрица Эрмита · вес <code>{{ form.q }}</code></h3>
+<p>Бесквадратная часть <code>{{ form.squarefree }}</code></p>
+{% if form.matrix %}<div class="scroll matrix"><table><tbody>{% for row in form.matrix %}<tr>{% for e in row %}<td>{{ e }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endif %}
+<p class="note">Коэффициенты характеристического многочлена по убыванию степени — {{ form.characteristic|join(', ') }}.</p>
+<p>Сигнатура {{ form.positive }} − {{ form.negative }} = <b>{{ form.result }}</b>. Размерность ядра — {{ form.nullity }}.</p>
+{% endfor %}</details>{% endfor %}</article>
+{% else %}<article>{{ chain(data) }}</article>{% endif %}
+{% endif %}
+</main></body></html>

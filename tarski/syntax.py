@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from math import comb
 from typing import TypeAlias
 
+import pyparsing as pp
 import sympy as sp
 
 
@@ -42,7 +43,6 @@ class Quantifier:
 Formula: TypeAlias = bool | Atom | Logic | Quantifier
 
 _COMPARISONS = ("=", "!=", "<", ">", "<=", ">=")
-_QUANTIFIERS = ("forall", "exists")
 _PRECEDENCE = {
     "<->": 1, "->": 2, "or": 3, "and": 4,
     **{op: 6 for op in _COMPARISONS},
@@ -69,10 +69,6 @@ _ALIASES = {
     "^": ("**",),
 }
 _NORMAL = {alias: key for key, aliases in _ALIASES.items() for alias in aliases}
-_TOKEN = re.compile(
-    r"\s+|\\[a-zA-Z]+|[0-9]+(?:\.[0-9]+)?|[^\W\d_]\w*|"
-    r"<->|<=>|->|=>|==|!=|<=|>=|&&|\|\||\*\*|."
-)
 
 
 def _variable(word: str) -> bool:
@@ -130,135 +126,131 @@ def _calculate(left: _Term, op: str, right: _Term) -> _Term:
     return _Term(value, degree, bits, den_bits)
 
 
-class _Parser:
-    def __init__(self, text: str):
-        self.tokens = [(_NORMAL.get(m[0], m[0]), m.start() + 1)
-                       for m in _TOKEN.finditer(text) if not m[0].isspace()]
-        self.tokens.append(("", len(text) + 1))
-        self.index = 0
-
-    @property
-    def current(self) -> str:
-        return self.tokens[self.index][0]
-
-    def error(self, message: str) -> ValueError:
-        token, pos = self.tokens[self.index]
-        found = f"«{token}»" if token else "конец ввода"
-        return ValueError(f"{message} (позиция {pos}, получено {found})")
-
-    def formula(self, value: Formula | _Term) -> Formula:
-        if isinstance(value, _Term):
-            raise self.error("Ожидалось сравнение многочленов")
-        return value
-
-    def term(self, value: Formula | _Term) -> _Term:
-        if not isinstance(value, _Term):
-            raise self.error("Ожидался многочлен, получена логическая формула")
-        return value
-
-    def prefix(self) -> Formula | _Term:
-        token = self.current
-        # The original console accepted (\exists x) as a single binder.
-        # Distinguish it from an ordinary group such as (exists x. x=0).
-        binder = (token == "(" and self.tokens[self.index + 1][0] in _QUANTIFIERS
-                  and self.index + 3 < len(self.tokens)
-                  and self.tokens[self.index + 3][0] == ")")
-        if binder:
-            self.index += 1
-            token = self.current
-        if token in _QUANTIFIERS:
-            self.index += 1
-            name = self.current
-            if not _variable(name):
-                raise self.error("После квантора требуется имя переменной")
-            self.index += 1
-            if binder:
-                self.index += 1
-            elif self.current in (".", ":", ","):
-                self.index += 1
-            return Quantifier(token, sp.Symbol(name), self.formula(self.expression()))
-        if token == "(":
-            self.index += 1
-            value = self.expression()
-            if self.current != ")":
-                raise self.error("Ожидалась закрывающая скобка")
-            self.index += 1
-            return value
-        if token in ("+", "-"):
-            self.index += 1
-            arg = self.term(self.expression(_UNARY))
-            return arg if token == "+" else _Term(-arg.value, arg.degree, arg.bits, arg.den_bits)
-        if token == "not":
-            self.index += 1
-            return Logic("not", (self.formula(self.expression(_NOT)),))
-        if token in ("true", "false"):
-            self.index += 1
-            return token == "true"
-        if token and token[0] in "0123456789":
-            whole, _, frac = token.partition(".")
-            if len(whole + frac) > 3600:
-                raise self.error("Слишком длинное число")
-            self.index += 1
-            number = sp.Rational(int(whole + frac), 10 ** len(frac))
-            return _Term(number, 0, number.p.bit_length(), (number.q - 1).bit_length())
-        if _variable(token):
-            self.index += 1
-            return _Term(sp.Symbol(token), 1, 0)
-        raise self.error("Ожидалось выражение")
-
-    def expression(self, minimum: int = 0) -> Formula | _Term:
-        """Precedence climbing, with types checked at each operator."""
-        left = self.prefix()
-        while (level := _PRECEDENCE.get(self.current, -1)) >= minimum:
-            op = self.current
-            self.index += 1
-            right = self.expression(level if op in ("^", "->") else level + 1)
-            if op in ("and", "or", "->", "<->"):
-                args = [self.formula(left), self.formula(right)]
-                while op in ("and", "or") and self.current == op:
-                    self.index += 1
-                    args.append(self.formula(self.expression(level + 1)))
-                left = Logic(op, tuple(args))
-            elif op in _COMPARISONS:
-                poly = _calculate(self.term(left), "-", self.term(right))
-                left = Atom(poly.value, op)
-            else:
-                left = _calculate(self.term(left), op, self.term(right))
-        return left
+def _as_term(value):
+    if not isinstance(value, _Term):
+        raise ValueError("Ожидался многочлен, получена логическая формула")
+    return value
 
 
-def _parse(text: str) -> Formula | _Term:
+def _as_formula(value):
+    if isinstance(value, _Term):
+        raise ValueError("Ожидалось сравнение многочленов")
+    return value
+
+
+def _number(t):
+    whole, _, frac = t[0].partition(".")
+    if len(whole + frac) > 3600:
+        raise ValueError("Слишком длинное число")
+    value = sp.Rational(int(whole + frac), 10 ** len(frac))
+    return _Term(value, 0, value.p.bit_length(), (value.q - 1).bit_length())
+
+
+def _fold(t):
+    """Fold one precedence level; preserve grouping and right-associative powers."""
+    if len(t) == 1:
+        return t[0]
+    op = t[1]
+    if op in ("and", "or"):
+        return Logic(op, tuple(map(_as_formula, t[::2])))
+    value = t[0]
+    for operator, right in zip(t[1::2], t[2::2]):
+        if operator in _COMPARISONS:
+            diff = _calculate(_as_term(value), "-", _as_term(right))
+            value = Atom(diff.value, operator)
+        elif operator in ("<->", "->"):
+            value = Logic(operator, (_as_formula(value), _as_formula(right)))
+        else:
+            value = _calculate(_as_term(value), operator, _as_term(right))
+    return value
+
+
+def _prefix(t):
+    value = t[-1]
+    for op in reversed(t[:-1]):
+        if op == "not":
+            value = Logic(op, (_as_formula(value),))
+        else:
+            term = _as_term(value)
+            if op == "-":
+                value = _Term(-term.value, term.degree, term.bits, term.den_bits)
+    return value
+
+
+def _grammar():
+    # Keep one grammar for terms and formulae: only a complete parenthesized
+    # subexpression determines whether (x + 1) or (x = 1) was intended.
+    expr, signed, implication = pp.Forward(), pp.Forward(), pp.Forward()
+    lp, rp = map(pp.Suppress, "()")
+
+    def tokens(*keys):
+        choices = {name: key for key in keys for name in (key, *_ALIASES.get(key, ()))}
+        def pattern(name):
+            suffix = r"(?!\w)" if name.isalpha() and name.isascii() else ""
+            if name.startswith("\\"):
+                suffix = "(?![a-zA-Z])"
+            return re.escape(name) + suffix
+        regex = "|".join(pattern(name) for name in sorted(choices, key=len, reverse=True))
+        return pp.Regex(regex).set_parse_action(lambda t: choices[t[0]])
+
+    def level(child, operator):
+        return (child + pp.ZeroOrMore(operator + child)).set_parse_action(_fold)
+
+    name = pp.Regex(r"[^\W\d_]\w*").add_condition(
+        lambda t: _variable(t[0]) and t[0] not in _NORMAL, message="нужно имя переменной")
+    variable = name.copy().add_parse_action(lambda t: _Term(sp.Symbol(t[0]), 1, 0))
+    number = pp.Regex(r"[0-9]+(?:\.[0-9]+)?").set_parse_action(_number)
+    truth = tokens("true", "false").add_parse_action(lambda t: [t[0] == "true"])
+    quant = tokens("exists", "forall") + name
+    # (\exists x) is a binder, whereas (exists x. x=0) is a group.
+    binder = (lp + quant + rp) | (quant + pp.Opt(pp.Suppress(pp.one_of(". , :"))))
+    scope = (binder + expr).set_parse_action(
+        lambda t: Quantifier(t[0], sp.Symbol(t[1]), _as_formula(t[2])))
+    atom = scope | (lp + expr + rp) | truth | number | variable
+    plusminus = pp.Regex(r"-(?!>)|[+−]").set_parse_action(lambda t: _NORMAL.get(t[0], t[0]))
+    power = (atom + pp.Opt(tokens("^") + signed)).set_parse_action(_fold)
+    signed <<= (pp.ZeroOrMore(plusminus) + power).set_parse_action(_prefix)
+    product = level(signed, tokens("*", "/"))
+    total = level(product, plusminus)
+    rel = ~(pp.Literal("=>") | "<->" | "<=>") + tokens(*_COMPARISONS)
+    comparison = (total + pp.Opt(rel + total)).set_parse_action(_fold)
+    negated = (pp.ZeroOrMore(tokens("not")) + comparison).set_parse_action(_prefix)
+    disjunction = level(level(negated, tokens("and")), tokens("or"))
+    implication <<= (disjunction + pp.Opt(tokens("->") + implication)).set_parse_action(_fold)
+    expr <<= level(implication, tokens("<->"))
+    return expr
+
+
+_GRAMMAR = _grammar()
+
+
+def _parse(text: str):
     if not isinstance(text, str):
         raise ValueError("Ожидалась строка с выражением")
-    parser = _Parser(text)
     try:
-        result = parser.expression()
-    except RecursionError as err:
-        raise ValueError("Слишком глубокая вложенность выражений") from err
-    if parser.current:
-        raise parser.error("Лишний символ после формулы")
-    return result
+        return _GRAMMAR.parse_string(text, parse_all=True)[0]
+    except pp.ParseBaseException as exc:
+        raise ValueError(f"Ошибка записи в позиции {exc.loc + 1}. Проверьте скобки и операторы.") from exc
+    except RecursionError as exc:
+        raise ValueError("Слишком глубокая вложенность выражений") from exc
 
 
 def parse(text: str) -> Formula:
     """Parse one complete formula. Unsupported syntax raises ValueError."""
-    result = _parse(text)
-    if isinstance(result, _Term):
-        raise ValueError("Ожидалось сравнение многочленов")
-    return result
+    return _as_formula(_parse(text))
 
 
 def parse_term(text: str) -> sp.Expr:
-    """Read an arithmetic polynomial, e.g. for the Sturm comparison."""
-    result = _parse(text)
-    if not isinstance(result, _Term):
-        raise ValueError("Ожидался многочлен, получена логическая формула")
-    return result.value
+    """Read an arithmetic polynomial, for instance for a Sturm query."""
+    return _as_term(_parse(text)).value
 
 
 def pretty(p: sp.Expr) -> str:
     """Print an exact polynomial in the input notation."""
-    return str(p).replace("**", "^")
+    try:
+        return str(p).replace("**", "^")
+    except ValueError as exc:
+        raise ValueError("Слишком большой коэффициент для десятичной записи.") from exc
 
 
 def render(f: Formula) -> str:

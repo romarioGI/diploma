@@ -68,9 +68,29 @@ def linear_bound(p: Expr):
     return None
 
 
+@lru_cache(maxsize=2048)
+def fixed_sign(p: Expr) -> int | None:
+    """A sufficient test over real closed fields only. p is a primitive factor."""
+    variables = sorted(p.free_symbols, key=str)
+    poly = Poly(p, *variables, domain=QQ)
+    if len(variables) == 1:
+        if poly.degree() % 2 == 0 and poly.count_roots() == 0:
+            return number_sign(poly.LC())
+    elif poly.TC():
+        # A nonzero constant plus even monomials of the same sign.
+        sign = number_sign(poly.TC())
+        if all(number_sign(c) == sign and all(e % 2 == 0 for e in powers)
+               for powers, c in poly.terms()):
+            return sign
+    return None
+
+
 def known_sign(p: Expr, conditions: dict[Expr, int]) -> int | None:
     if p in conditions:
         return conditions[p]
+    fixed = fixed_sign(p)
+    if fixed is not None:
+        return fixed
     bound = linear_bound(p)
     if bound:
         x, r = bound
@@ -82,6 +102,41 @@ def known_sign(p: Expr, conditions: dict[Expr, int]) -> int | None:
                 if cut[1] < r and sign <= 0:
                     return -1
     return None
+
+
+def consistent_signs(conditions: dict[Expr, int]) -> bool:
+    """Reject impossible monomial signs. A positive sum needs a positive term.
+
+    Only use signs of individual parameters already fixed on this branch.
+    Unknown odd powers leave both signs possible. This is a necessary test.
+    """
+    for p, required in conditions.items():
+        if p.is_Symbol:
+            continue
+        variables = sorted(p.free_symbols, key=str)
+        possible = set()
+        has_nonzero = False
+        for powers, coefficient in Poly(p, *variables, domain=QQ).terms():
+            sign = number_sign(coefficient)
+            unknown = uncertain_zero = False
+            for v, exponent in zip(variables, powers):
+                if not exponent:
+                    continue
+                if v in conditions:
+                    sign *= conditions[v] ** exponent
+                else:
+                    uncertain_zero = True
+                    unknown |= bool(exponent % 2)
+            if sign:
+                possible.add(sign)
+                has_nonzero |= not uncertain_zero
+                if unknown:
+                    possible.add(-sign)
+        if required and required not in possible:
+            return False
+        if not required and has_nonzero and len(possible) == 1:
+            return False
+    return True
 
 
 def sign_of(p: Expr, conditions: dict[Expr, int]) -> int:

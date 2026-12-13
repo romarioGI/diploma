@@ -1,8 +1,9 @@
 """Quantifier elimination over real closed fields, from the inside out."""
 from collections import defaultdict
+import re
 
 from .algebra import (
-    SIGNS, RELATION, Inconsistent, LimitExceeded, Split, linear_bound, number_sign,
+    SIGNS, RELATION, Inconsistent, LimitExceeded, Split, consistent_signs, linear_bound, number_sign,
     primitive, univariate,
 )
 from .syntax import Atom, Formula, Logic, Quantifier, parse, render
@@ -133,7 +134,8 @@ def merge_cases(p, children):
 
 
 class Elimination:
-    def __init__(self, trace):
+    def __init__(self, trace, method):
+        self.method = method
         self.trace = trace
         self.steps = []
         self.notes = []
@@ -142,7 +144,7 @@ class Elimination:
     def budget(self, cells):
         self.cells += cells
         if self.cells > 500_000:
-            raise LimitExceeded("Слишком много ячеек для показа. Запустите CLI без --html и --json.")
+            raise LimitExceeded("Слишком много ячеек для показа. Запустите CLI без --html, --demo и --json.")
 
     def eliminate(self, f: Formula) -> Formula:
         if isinstance(f, bool):
@@ -193,10 +195,18 @@ class Elimination:
                                       "Конечное объединение множеств корней ненулевых "
                                       f"многочленов не покрывает поле. Ответ — {render(result)}.")
                 return result
+        # Numerical projection is only valid after all other variables
+        # disappear. Inner parametric steps still need the sign decision tree.
+        builder = Table
+        if self.method == "isolate" and all(p.free_symbols <= {x} for p in inputs):
+            from .isolate import IsolationTable
+            builder = IsolationTable
         branches = []
 
         def visit(assumptions):
-            table = Table(x, assumptions, self.trace)
+            if not consistent_signs(assumptions):
+                return None
+            table = builder(x, assumptions, self.trace)
             try:
                 aliases = table.build(inputs, self.budget)
             except Split as request:
@@ -213,7 +223,8 @@ class Elimination:
                 if self.trace:
                     path = combine("and", (condition(p, {s}) for p, s in assumptions.items()))
                     branches.append({"condition": render(path), "result": outcome,
-                                     "frames": table.frames, "truth": truth})
+                                     "frames": table.frames, "truth": truth,
+                                     "solutions": "infinite" if any(truth[::2]) else sum(truth[1::2])})
                 return outcome
             # Re-run with the specialized degree and signs on each path.
             return merge_cases(test, {s: visit({**assumptions, test: s}) for s in (-1, 0, 1)})
@@ -223,22 +234,30 @@ class Elimination:
             raise ArithmeticError("Не осталось ни одной допустимой ветви.")
         if self.trace:
             self.steps.append({"quantifier": kind, "variable": str(x),
+                               "method": "table" if builder is Table else "isolate",
                                "body": render(body), "branches": branches, "result": render(result)})
         return result
 
 
-def solve(formula: str, *, trace: bool = True, field: str = "rcf") -> dict:
+def solve(formula: str, *, trace: bool = True, field: str = "rcf",
+          method: str = "table") -> dict:
     """Return a parseable quantifier-free result and optionally its sign tables."""
-    session = Elimination(trace)
+    if method not in ("table", "isolate") or (field != "rcf" and method != "table"):
+        raise ValueError("Для RCF выберите table или isolate. В ACF₀ доступен только метод НОД.")
+    session = Elimination(trace, method)
     try:
         tree = parse(formula)
         if field == "rcf":
             answer = session.eliminate(tree)
         elif field == "acf0":
             from .acf import eliminate_acf
-            answer = eliminate_acf(tree)
+            answer = eliminate_acf(tree, session.notes if trace else None)
         else:
             raise ValueError("Поле должно быть rcf или acf0.")
-        return {"formula": formula, "result": render(answer), "steps": session.steps, "notes": session.notes}
+        result = render(answer)
+        if re.search(r"[0-9]{3601}", result):
+            raise LimitExceeded("Коэффициент результата превышает предел в 3600 цифр.")
+        return {"formula": formula, "field": field, "result": result,
+                "steps": session.steps, "notes": session.notes}
     except RecursionError as exc:
         raise LimitExceeded("Слишком глубокое дерево разбора случаев.") from exc

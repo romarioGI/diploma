@@ -3,45 +3,42 @@
 
 Программа и тесты доступны в
 \href{https://github.com/romarioGI/diploma/tree/tarski-qe-revision}{репозитории работы}
-в ветке \texttt{tarski-qe-revision}. Команды ниже выполняются из корня
-проекта с Python 3.10 или новее в активированном виртуальном окружении.
-Примеры приведены для командной оболочки с одинарными кавычками.
+в ветке \texttt{tarski-qe-revision}. Команды выполняются из корня
+проекта с Python 3.11 или новее в активированном виртуальном окружении.
+Используется командная оболочка с одинарными кавычками.
 
-\subsection*{Установка и проверка}
+\subsection*{Установка, проверка и запуск}
 \begin{verbatim}
 python -m pip install -r requirements.txt
 python -m unittest discover -v
-\end{verbatim}
-
-\subsection*{Элиминация и просмотр таблиц}
-\begin{verbatim}
-python -m tarski 'exists x. a*x^2+b*x+c=0'
-python -m tarski 'forall y. exists x. x^2=y^2+a'
-python -m tarski --html table.html 'exists x. x^2=a and x>1'
 python -m tarski --serve
 \end{verbatim}
-Файл \texttt{table.html} открывается без сети и содержит вычисление
-для одной формулы. Для ввода новых формул после последней команды
-нужно открыть в браузере \url{http://127.0.0.1:8765/}.
-Сервер останавливается сочетанием клавиш \texttt{Ctrl+C}.
+В браузере по адресу \url{http://127.0.0.1:8765/} можно ввести
+свою формулу, пройти по кадрам построения таблицы и сохранить их
+в файл. На вкладке «Корни и знаки» вводятся многочлены $p,q$ и границы
+интервала. Сервер останавливается сочетанием клавиш \texttt{Ctrl+C}.
 
-\subsection*{Запросы Штурма и сравнение методов}
+\subsection*{Элиминация без сервера}
 \begin{verbatim}
-python -m tarski --sturm 'x^2-2'
-python -m tarski --sturm 'x^2-2' --weight 'x-1' --json
-python -m tarski --sturm 'x^2-2' --weight '(x-1)^2'
-python -m examples.compare
-python -m examples.gallery
+python -m tarski 'exists x. a*x^2+b*x+c=0'
+python -m tarski --demo 'exists x. x^2=a and x>1'
+python -m tarski --method isolate --demo 'exists x. x^2=2'
+python -m tarski --html steps.html 'forall y. exists x. x^2=y^2+a'
 \end{verbatim}
-Первые три команды дают соответственно $2$, $0$ и $2$. Вторая
-показывает также цепочку остатков и знаки на концах прямой.
-Последняя команда создаёт файл \texttt{examples/tarski.html}
-с семью интерактивными примерами.
+Вторая команда показывает построение таблиц в терминале.
+Ответы во втором и четвёртом примерах равносильны $a>1$ и
+$a\geqslant0$ соответственно. Файл \texttt{steps.html} открывается
+автономно. Для машинной обработки доступен ключ \verb|--json|.
 
-\subsection*{Смена поля}
+\subsection*{Сверка запросов и смена поля}
 \begin{verbatim}
+python -m tarski --sturm 'x^2-2' --weight 'x-1' --compare
+python -m tarski --sturm 'x^2-2' --left 1 --right 2
+python -m examples.compare
 python -m tarski 'exists x. x^2+1=0'
 python -m tarski --field acf0 'exists x. x^2+1=0'
 \end{verbatim}
-Ответы равны \texttt{false} и \texttt{true}. В обоих случаях
-коэффициенты рациональны. Меняется область квантификации.
+При весах $1,x-1,(x-1)^2$ получаются суммы $2,0,2$.
+В интервале $(1,2)$ лежит один корень. Третья команда воспроизводит
+сравнение в главе~\ref{sec:program}. Две последние команды дают ответы
+\texttt{false} и \texttt{true}. Меняется область квантификации.

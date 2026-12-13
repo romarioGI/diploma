@@ -3,11 +3,11 @@
 See Harrison, Handbook of Practical Logic and Automated Reasoning, §5.8,
 and N. Ford, A Model-Theoretic Proof of Hilbert's Nullstellensatz, §4.
 """
-from sympy import Expr, S, Symbol, expand
+from sympy import Expr, S, Symbol, expand, gcd_list
 
 from .algebra import LimitExceeded, Split, factors, primitive, remainder, univariate
 from .engine import combine, negate, polynomials
-from .syntax import Atom, Formula, Logic, Quantifier
+from .syntax import Atom, Formula, Logic, Quantifier, render
 
 MAX_CLAUSES = 4096
 MAX_SPLITS = 4096
@@ -69,6 +69,10 @@ def _trim(p: Expr, x: Symbol, zeros: dict[Expr, bool]) -> Expr:
 
 
 def _gcd(equations, x, zeros):
+    # For rational coefficients delegate the complete calculation to SymPy.
+    # A symbolic gcd in Q(a)[x] alone would lose exceptional values of a.
+    if equations and all(p.free_symbols <= {x} for p in equations):
+        return univariate(gcd_list(equations, x), x).monic().as_expr()
     h = S.Zero
     for p in equations:
         r = _trim(p, x, zeros)
@@ -143,7 +147,7 @@ def _project(clause, x):
     return _and((*fixed, visit({})))
 
 
-def _eliminate(f):
+def _eliminate(f, notes):
     if isinstance(f, bool):
         return f
     if isinstance(f, Atom):
@@ -154,7 +158,7 @@ def _eliminate(f):
         return Atom(primitive(f.poly)[0], f.op)
     if isinstance(f, Logic):
         # Validate all operands, including those in dead branches.
-        args = tuple(_eliminate(a) for a in f.args)
+        args = tuple(_eliminate(a, notes) for a in f.args)
         if f.op == "not":
             return negate(args[0])
         if f.op == "->":
@@ -169,17 +173,27 @@ def _eliminate(f):
         return combine(f.op, args, ordered=False)
 
     assert isinstance(f, Quantifier)
-    body = _eliminate(f.body)
+    body = _eliminate(f.body, notes)
     if all(f.variable not in p.free_symbols for p in polynomials(body)):
+        if notes is not None:
+            notes.append(f'После упрощения тело не зависит от {f.variable}. Квантор снят.')
         return body
     universal = f.kind == "forall"
-    result = _or(_project(c, f.variable) for c in _dnf(body, universal))
-    return negate(result) if universal else result
+    clauses = _dnf(body, universal)
+    result = _or(_project(c, f.variable) for c in clauses)
+    if universal:
+        result = negate(result)
+    if notes is not None:
+        mode = "отрицания тела" if universal else "тела"
+        notes.append(f"{f.kind} {f.variable}. ({render(body)}). В ДНФ {mode} "
+                     f"конъюнкций — {len(clauses)}. После проверки общих корней "
+                     f"и исключений получаем {render(result)}.")
+    return result
 
 
-def eliminate_acf(f: Formula) -> Formula:
+def eliminate_acf(f: Formula, notes=None) -> Formula:
     """Return an equivalent quantifier-free formula in the language of rings."""
     try:
-        return _eliminate(f)
+        return _eliminate(f, notes)
     except RecursionError as exc:
         raise LimitExceeded("Слишком глубокое дерево разбора случаев ACF₀.") from exc

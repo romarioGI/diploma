@@ -75,7 +75,7 @@ class Table:
                             self.divide(q, p)
                 done.append(p)
                 if self.trace and len(self.rows) > 160:
-                    raise LimitExceeded("Слишком много строк для визуализации. Запустите CLI без --html и --json.")
+                    raise LimitExceeded("Слишком много строк для визуализации. Запустите CLI без --html, --demo и --json.")
 
     def insert(self, row: Row):
         p = row.polynomial
