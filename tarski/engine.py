@@ -179,13 +179,24 @@ def _linear_intervals(formula):
     return combine("or", parts)
 
 
-def _substitute_rational(f, x, value):
-    """Specialize a quantifier-free formula at an exact rational point."""
+def substitute(f, values):
+    """Simultaneously substitute polynomials into a quantifier-free formula."""
     if isinstance(f, bool):
         return f
     if isinstance(f, Atom):
-        return condition(f.poly.xreplace({x: value}), SIGNS[f.op])
-    return logical(f.op, tuple(_substitute_rational(a, x, value) for a in f.args))
+        return condition(f.poly.xreplace(values).expand(), SIGNS[f.op])
+    return logical(f.op, tuple(substitute(a, values) for a in f.args))
+
+
+def project_witness(session, x, body):
+    """Use a forced polynomial witness when reducing auxiliary quantifiers."""
+    if isinstance(body, Logic) and body.op == "and":
+        for row in body.args:
+            if isinstance(row, Atom) and row.op == "=" and x in row.poly.free_symbols:
+                p = univariate(row.poly, x)
+                if p.degree() == 1 and p.LC().is_Rational:
+                    return substitute(body, {x: -p.TC()/p.LC()})
+    return session.project("exists", x, body)
 
 
 def merge_cases(p, children):
@@ -262,7 +273,7 @@ class Elimination:
                         radical = univariate(part.poly, x).sqf_part()
                         if radical.degree() == 1:
                             point = -radical.TC() / radical.LC()
-                            result = _substitute_rational(body, x, point)
+                            result = substitute(body, {x: point})
                             if self.trace:
                                 self.notes.append(f"Для {kind} {x} достаточно проверить {x} = {point}. "
                                                   f"Это единственный корень многочлена "

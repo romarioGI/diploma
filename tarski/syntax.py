@@ -177,7 +177,7 @@ def _prefix(t):
     return value
 
 
-def _grammar(analytic=False):
+def _grammar(analytic=False, term_symbols=None):
     # Keep one grammar for terms and formulae: only a complete parenthesized
     # subexpression determines whether (x + 1) or (x = 1) was intended.
     expr, signed, implication = pp.Forward(), pp.Forward(), pp.Forward()
@@ -198,7 +198,14 @@ def _grammar(analytic=False):
 
     name = pp.Regex(r"[^\W\d_]\w*").add_condition(
         lambda t: _variable(t[0]) and t[0] not in _NORMAL, message="нужно имя переменной")
-    variable = name.copy().add_parse_action(lambda t: _Term(sp.Symbol(t[0]), 1, 0))
+
+    def variable_term(t):
+        symbol = sp.Symbol(t[0])
+        if term_symbols is not None:
+            term_symbols.add(symbol)
+        return _Term(symbol, 1, 0)
+
+    variable = name.copy().add_parse_action(variable_term)
     number = pp.Regex(r"[0-9]+(?:\.[0-9]+)?").set_parse_action(_number)
     truth = tokens("true", "false").add_parse_action(lambda t: [t[0] == "true"])
     quant = tokens("exists", "forall") + name
@@ -269,6 +276,13 @@ def _parse(text: str, grammar=_GRAMMAR):
 def parse(text: str) -> Formula:
     """Parse one complete formula. Unsupported syntax raises ValueError."""
     return _as_formula(_parse(text))
+
+
+def parse_with_symbols(text: str) -> tuple[Formula, set[sp.Symbol]]:
+    """Track term variables before cancellation. Binder names alone do not count."""
+    names = set()
+    tree = _as_formula(_parse(text, _grammar(term_symbols=names)))
+    return tree, names
 
 
 def parse_real(text: str) -> Formula:
