@@ -34,7 +34,7 @@
   \addcontentsline{toc}{part}{Часть \thepart. #1}%
   \noindent{\color{link}\large\bfseries Часть \thepart\par}
   \vspace{3pt}
-  \noindent{\LARGE\bfseries #1\par}
+  \noindent{\LARGE\bfseries\raggedright\hyphenpenalty=10000 #1\par}
   \vspace{5pt}\hrule\vspace{10pt}}
 \begin{document}
 \input{титульный лист.tex}
@@ -53,7 +53,7 @@
 \input{a2.tex}
 \clearpage
 \input{provers.tex}
-\thesispart{Связи с соседними задачами}
+\thesispart{Элиминация кванторов, разрешимость и вычисление корней}
 \section{Проекция, существование и вычисление}\label{sec:bridges}
 \input{c0.tex}
 \input{b1.tex}
@@ -99,6 +99,7 @@
 \input{реализация.tex}
 \input{function-examples.tex}
 \input{k3.tex}
+\input{nash-implementation.tex}
 \input{g1.tex}
 \clearpage
 % Заключение, библиография и приложения идут после пяти частей.

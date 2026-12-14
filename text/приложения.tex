@@ -234,6 +234,21 @@ python -m examples.adaptive_nash
 девятый узел в двух примерах из подраздела~\ref{sec:k4}. Восстановление
 ветви при $D=2$ показано в подразделе~\ref{sec:k3}.
 
+\clearpage
+\noindent\textbf{Приложение Д. Продолжение}
+\subsection*{Операторы Нэша}
+\begin{verbatim}
+python -m tarski --nash T=2 --html nash.html \
+  'exists T. forall f. every(T(0)=b and T(f)^2=1+f^2)'
+python -m tarski --nash T=2 --nash S=1 \
+  'forall T. exists S. every(S(0)=T(0) and S(1)=T(1))'
+python -m research.check_nash_extrema
+\end{verbatim}
+Первая команда сохраняет вывод условия $b^2=1$. Во второй задаче
+подходит прямая через две заданные точки. Третья команда сверяет
+проверку пересечения с прямой с вычислением экстремумов
+для явно заданных ветвей.
+
 \subsection*{Наименьшая степень по данным отклика}
 \begin{verbatim}
 python -m examples.responses --dimension 1 \

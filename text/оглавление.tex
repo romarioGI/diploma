@@ -15,7 +15,8 @@
 \makeatother
 \newcommand*{\continuetoc}{%
   \newpage
-  \linespread{1.02}\selectfont
+  \ifnum\value{page}>4\relax\linespread{0.95}\selectfont\else
+  \linespread{1.02}\selectfont\fi
   \section*{Оглавление}}
 \linespread{1.02}\selectfont
 \pdfbookmark[1]{Оглавление}{contents}
