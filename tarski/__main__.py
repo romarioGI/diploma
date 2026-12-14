@@ -28,9 +28,11 @@ def _request(args, parser):
     mode = args.mode
     if args.sturm is not None:
         mode = "compare" if args.compare else "sturm"
+    elif args.nash:
+        mode = "nash"
     elif args.orbit is not None:
         mode = "orbit"
-    elif args.compare:
+    if args.compare and args.sturm is None:
         parser.error("--compare применяется вместе с --sturm.")
     groups = {
         "qe": ("field", "method"),
@@ -41,6 +43,9 @@ def _request(args, parser):
         "serve": ("port",),
     }
     params = {"mode": mode}
+    if mode == "nash":
+        params["operators"] = ",".join(args.nash)
+        groups[mode] = groups.pop("functions")
     for owner, names in groups.items():
         for name in names:
             value = getattr(args, name)
@@ -74,6 +79,8 @@ def main():
     modes.add_argument("--serve", action="store_const", const="serve", dest="mode",
                        help="открыть локальный сервер демонстрации")
     modes.add_argument("--sturm", metavar="P", help="сосчитать различные вещественные корни P")
+    modes.add_argument("--nash", metavar="T=D", action="append",
+                       help="оператор Нэша с границей полной степени D (ключ можно повторять)")
     modes.add_argument("--functions", action="store_const", const="functions", dest="mode",
                        help="исключить кванторы по определимым функциям на кубе")
     modes.add_argument("--partition", action="store_const", const="partition", dest="mode",
@@ -96,8 +103,8 @@ def main():
     parser.add_argument("--left", help="левая граница открытого интервала")
     parser.add_argument("--right", help="правая граница открытого интервала")
     parser.add_argument("--compare", action="store_true", help="сверить три запроса с матрицами Эрмита")
-    parser.add_argument("--dimension", help="для --functions, размерность куба")
-    parser.add_argument("--integers", help="для --functions, имена целых переменных через запятую")
+    parser.add_argument("--dimension", help="для --functions и --nash, размерность куба")
+    parser.add_argument("--integers", help="для --functions и --nash, имена целых переменных через запятую")
     parser.add_argument("--length", help="для --partition, сумма длин (24)")
     parser.add_argument("--points", help="для --partition, число отдельных точек (4)")
     parser.add_argument("--chi", help="для --partition, характеристика линейной части (0)")

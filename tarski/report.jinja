@@ -5,6 +5,7 @@
 {% set mode = data.get("mode") if data else none %}
 {% set title = 'Элиминация кванторов' if live else {
 'functions':'Кванторы по функциям', 'partition':'Разбиение квадрата',
+'nash':'Операторы Нэша',
 'orbit':'Две частоты одного времени', 'phase':'Алгебраические фазы'
 }.get(mode, 'Корни и знаки' if data and 'chain' in data else 'Таблицы знаков') %}
 {% set operators_only = gallery and gallery|selectattr('output', 'defined')|list|length == gallery|length %}
@@ -27,6 +28,9 @@ button,.move,.tab,summary{cursor:pointer;font-weight:600}button,.move{color:whit
 button:hover,.move:hover,.tab:hover{box-shadow:0 0 0 2px #77bfae}
 .toggle{position:absolute;height:1px;width:1px;opacity:0}
 form,.frame{display:none}.toggle:checked+.frame{display:block}
+{% if live %}
+#nash:checked~.nash,
+{% endif %}
 #qe:checked~.qe,#roots:checked~.roots,#functions:checked~.functions,
 #partition:checked~.partition,#phase:checked~.phase,#orbit:checked~.orbit{display:block}
 .presets{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line)}
@@ -72,6 +76,9 @@ background:linear-gradient(to right,var(--before,#8396a4) 50%,var(--after,#8396a
 @media(max-width:600px){
 header{gap:0;margin-bottom:.75rem}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .controls form{grid-column:1/-1}.controls .tab{display:grid;align-items:center;text-align:center;padding:.5rem .3rem;margin:0}
+{% if live %}
+.controls label[for=nash]{grid-column:1/-1}
+{% endif %}
 .controls textarea{min-height:7.5rem}.controls .actions{gap:.5rem}.controls .actions button{flex:auto}
 .controls .presets span{flex-basis:100%}.phases{flex-direction:column;align-items:flex-start;gap:.2rem}
 .regimes{font-size:.92rem}.regimes td:first-child{font-family:inherit}
@@ -165,7 +172,7 @@ header{gap:0;margin-bottom:.75rem}.controls{display:grid;grid-template-columns:r
 </div>
 {% endif %}
 {% if error %}<section class="error" id="{{ anchor }}">{{ error }}</section>
-{% elif mode == 'functions' %}{% include 'functions.jinja' %}
+{% elif mode in ('functions','nash') %}{% include 'functions.jinja' %}
 {% elif mode == 'partition' %}{% include 'partition.jinja' %}
 {% elif mode == 'orbit' %}{% include 'orbit.jinja' %}
 {% elif mode == 'phase' %}{% include 'phase.jinja' %}

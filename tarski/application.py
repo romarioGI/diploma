@@ -1,4 +1,6 @@
 """One input format and dispatch path for terminal and local web requests."""
+import re
+
 from sympy import Symbol
 
 from .engine import solve
@@ -17,10 +19,25 @@ _INPUTS = {
     "sturm": _ROOT_FIELDS,
     "compare": _ROOT_FIELDS,
     "functions": {"formula", "dimension", "integers"},
+    "nash": {"formula", "dimension", "integers", "operators"},
     "partition": {"length", "points", "chi", "parts"},
     "phase": {"formula", "phases"},
     "orbit": {"formula", "quantifier"},
 }
+
+
+def _nash_degrees(value):
+    """Keep declarations distinct when converting CLI or form input to a mapping."""
+    degrees = {}
+    for spec in value.split(","):
+        match = re.fullmatch(r"([^\W\d_]\w*)\s*=\s*([0-9]+)", spec.strip())
+        if not match or int(match[2]) < 1:
+            raise ValueError("Укажите для каждого оператора положительную целую границу степени, например T=2, S=1.")
+        name, degree = match.groups()
+        if name in degrees:
+            raise ValueError(f"Оператор {name} объявлен повторно.")
+        degrees[name] = int(degree)
+    return degrees
 
 
 def calculate(params: dict, *, trace=True) -> dict:
@@ -35,6 +52,14 @@ def calculate(params: dict, *, trace=True) -> dict:
     if mode == "functions":
         from . import functions
         return functions.calculate(params, trace=trace)
+    if mode == "nash":
+        from . import nash_qe
+        degrees = _nash_degrees(params.get("operators", ""))
+        dimension = params.get("dimension", "1")
+        if not re.fullmatch(r"[0-9]+", dimension) or int(dimension) < 1:
+            raise ValueError("Размерность должна быть положительным целым числом.")
+        return nash_qe.calculate(params.get("formula", ""), degrees, dimension=int(dimension),
+                                 integers=params.get("integers", ""), trace=trace)
     if mode == "partition":
         from . import partition
         return partition.calculate(params)
@@ -106,9 +131,24 @@ def _orbit_lines(data):
 def demonstration(data: dict) -> str:
     """Plain-text walk through each actual frame, also usable via a pipe."""
     mode = data.get("mode")
-    if mode == "functions":
+    if mode in ("functions", "nash"):
         from . import functions
-        return functions.demonstration(data)
+        report = functions.demonstration(data)
+        if mode == "nash":
+            operators = ", ".join(f"{k}={v}" for k, v in data["degrees"].items())
+            intro = f"Операторы Нэша и границы степеней — {operators}"
+            if data["source_formula"] != data["formula"]:
+                intro += "\n" + data["source_formula"]
+            if data.get("calls"):
+                intro += "\nОбозначения в вычислении"
+                for name, value in data["calls"].items():
+                    intro += f"\n  {name} = {value}"
+            elif max(data["degrees"].values()) == 1:
+                intro += "\nАффинный отклик. Индексы 0 и 1 обозначают свободный член и коэффициент при аргументе."
+            if data["source_formula"] != data["formula"]:
+                intro += "\nСведение к функциям"
+            return intro + "\n" + report
+        return report
     if mode == "partition":
         from . import partition
         return partition.demonstration(data)

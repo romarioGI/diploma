@@ -1,6 +1,9 @@
 <section id="{{ anchor|default('answer') }}" class="answer">
-  <div class="tag">Определимые функции на [0, 1]<sup>{{ data.dimension }}</sup></div>
-  {% if item.get('output') %}
+  <div class="tag">{{ 'Операторы Нэша' if mode == 'nash' else 'Определимые функции' }} на [0, 1]<sup>{{ data.dimension }}</sup></div>
+  {% if mode == 'nash' %}
+  <p>{% for name, degree in data.degrees.items() %}{{ name }}={{ degree }}{{ ', ' if not loop.last else '' }}{% endfor %}</p>
+  <p class="formula">{{ data.source_formula }}</p>
+  {% elif item.get('output') %}
   <p>{{ 'Ответ на исходном языке' if item.output == 'source' else 'Ответ через коэффициенты' }}</p>
   {% else %}
   <p>{{ data.formula }}</p>
@@ -8,6 +11,35 @@
   <code>{{ data.result }}</code>
   {% if data.integers %}<p>Целые переменные · {{ data.integers|join(', ') }}</p>{% endif %}
 </section>
+{% if mode == 'nash' %}
+<article>
+  <h2>Как читать результат</h2>
+  {% if data.get('calls') %}
+  <h3>Обозначения в вычислении</h3>
+  <div class="scroll"><table class="regimes">
+    <thead><tr><th>Временная переменная</th><th>Вызов оператора</th></tr></thead>
+    <tbody>{% for name, value in data.calls.items() %}
+    <tr><td>{{ name }}</td><td><code>{{ value }}</code></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% elif data.degrees.values()|max == 1 %}
+  <p>При границе 1 каждый оператор аффинен. В промежуточной формуле индекс 0 обозначает свободный член, а индекс 1 — коэффициент при аргументе.</p>
+  {% endif %}
+  {% if data.formula != data.source_formula %}
+  <p>Промежуточная формула для определимых функций</p>
+  <p><code>{{ data.formula }}</code></p>
+  {% endif %}
+  {% if data.result == 'true' %}
+  <p>Формула истинна при всех допустимых значениях свободных переменных.</p>
+  {% elif data.result == 'false' %}
+  <p>Формула ложна при всех допустимых значениях свободных переменных.</p>
+  {% else %}
+  <p>В ответе осталось условие на свободные переменные исходной формулы.</p>
+  {% endif %}
+  {% if 'many1(' in data.result %}<p>Запись <code>many1(…)</code> означает, что хотя бы в одной точке выполнено условие в скобках.</p>{% endif %}
+  <p class="note">Каждому оператору в каждой точке куба соответствует одна аналитическая ветвь на всей вещественной прямой. Указанная при имени оператора граница относится к полной степени ненулевого многочлена, который обращается в нуль на графике этой ветви.</p>
+</article>
+{% endif %}
 {% if item.get('output') %}
 <article>
   <h2>Переход к коэффициентам</h2>

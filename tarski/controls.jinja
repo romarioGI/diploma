@@ -2,7 +2,7 @@
 {% set selected = params.get("mode","qe") %}
 {% if selected in ('sturm','compare') %}{% set selected = 'roots' %}{% endif %}
 {% set tabs = [('qe','Кванторы'),('roots','Корни и знаки'),('functions','Функции'),
-               ('partition','Разбиение'),('orbit','Время'),('phase','Фазы')] %}
+               ('partition','Разбиение'),('nash','Операторы Нэша'),('orbit','Время'),('phase','Фазы')] %}
 {% if selected not in tabs|map('first') %}{% set selected = 'qe' %}{% endif %}
 {% macro formula(tab, default) -%}
 {{ params.get('formula', default) if selected == tab else default }}
@@ -99,6 +99,37 @@
 ] %}
 {{ presets(square_examples) }}
 </form>
+{% set root_identity = 'exists T. forall f. every(T(0)=b and T(f)^2=1+f^2)' %}
+{% set nash_examples = [
+    ('nash-root', 'Квадратный корень', dict(mode='nash', operators='T=2', formula=root_identity)),
+    ('nash-free', 'Тождество для свободного T', dict(mode='nash', operators='T=2', formula='forall f. every(T(f)^2=1+f^2)')),
+    ('nash-coincidence', 'Совпадающие аргументы', dict(mode='nash', operators='T=2', formula='exists T. every(T(a)=b and T(c)=d)')),
+    ('nash-values', 'Две заданные пробы', dict(mode='nash', operators='T=2', formula='exists T. every(T(0)=b and T(1)=c)')),
+    ('nash-order', 'Свой T для каждой f', dict(mode='nash', operators='T=2', formula='forall f. exists T. every(T(0)=f)')),
+    ('nash-reverse', 'Один T для всех f', dict(mode='nash', operators='T=2', formula='exists T. forall f. every(T(0)=f)')),
+    ('nash-length', 'Длина на отрезке', dict(mode='nash', operators='T=2', formula='exists T. vol1(T(0)>0)=a')),
+    ('nash-curve', 'Длина кривой в квадрате', dict(mode='nash', operators='T=2', dimension='2', formula='exists T. dim1(T(0)>0) and vol1(T(0)>0)=a')),
+    ('nash-count', 'Число точек в квадрате', dict(mode='nash', operators='T=2', dimension='2', integers='n', formula='exists T. dim0(T(0)>0) and chi(T(0)>0)=n'))
+] %}
+<form class="nash" method="post" action="/#answer">
+<input type="hidden" name="mode" value="nash">
+<h2>Кванторы по локальным операторам Нэша</h2>
+<p>В каждой точке куба оператор T применяет к значению функции f свою аналитическую функцию одной переменной. При <code>T=2</code> её график лежит на кривой степени не выше двух.</p>
+<label>Формула с кванторами в начале<textarea name="formula" rows="2" required spellcheck="false">{{ formula('nash',root_identity) }}</textarea></label>
+<div class="inline">
+<label class="wide">Операторы и границы степеней<input name="operators" value="{{ params.get('operators','T=2') }}" placeholder="T=2, S=1" spellcheck="false" required></label>
+<label class="narrow">Размерность m<input type="number" name="dimension" min="1" required value="{{ params.get('dimension','1') if selected == 'nash' else '1' }}"></label>
+<label class="wide">Целые переменные через запятую<input name="integers" placeholder="Например, n,k" value="{{ params.get('integers','') if selected == 'nash' else '' }}" spellcheck="false"></label>
+</div>
+<details><summary>Как задать оператор и прочитать ответ</summary>
+<p>Перечислите все операторы, включая свободные, например <code>T=2, S=1</code>. Каждая граница степени — целое число от единицы. Внутри наблюдений <code>T(0)</code> означает результат применения оператора к нулевой функции, а <code>T(f)</code> — к функции f.</p>
+<p>Запись <code>every(T(f)&gt;0)</code> требует положительности в каждой точке. Формула <code>many1(T(f)&gt;0)</code> требует хотя бы одну такую точку. Меры, размерность и характеристику Эйлера задавайте как на вкладке «Функции».</p>
+<p>В примере с квадратным корнем один и тот же T должен удовлетворять равенству для всех f. Замените <code>T=2</code> на <code>T=1</code> и сравните условия на b.</p>
+<p>Высокая степень и большое число проб могут потребовать долгой проверки совместимости. Если вычисление прервано, ответ не получен.</p>
+</details>
+{{ actions("Исключить кванторы") }}
+{{ presets(nash_examples) }}
+</form>
 {% set sum_angles = 'cos(x)+cos(y)=a' %}
 {% set time_examples = [
     ('orbit-sum', 'Сумма косинусов', dict(mode='orbit', quantifier='exists', formula=sum_angles)),
@@ -137,7 +168,7 @@
 {{ presets(phase_examples) }}
 </form>
 {% set series_examples = [('series-example', '', dict(field='real', formula=example))] %}
-{% for name, title, values in table_presets + function_examples + time_examples + phase_examples + series_examples + square_examples %}
+{% for name, title, values in table_presets + function_examples + nash_examples + time_examples + phase_examples + series_examples + square_examples %}
 <form id="{{ name }}" method="post" action="/#answer">
 {% for key,value in values.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
 </form>
